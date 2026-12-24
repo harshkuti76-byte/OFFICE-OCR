@@ -1,0 +1,36 @@
+{
+  "template_id": "commercial_crif_v1",
+  "document_type": "COMMERCIAL_CRIF",
+  "card_type": "COMMERCIAL_CRIF",
+  "layout_version": "crif_perform_commercial_v1",
+  "recognition_keywords": {
+    "positive": ["crif high mark", "perform commercial", "crif hm score", "legal constitution"],
+    "negative": ["consumer credit report", "cibil transunion"]
+  },
+  "semantic_field_labels": [
+    "COMMERCIAL_CRIF_ISSUE_DATE",
+    "COMMERCIAL_CRIF_SCORE",
+    "COMMERCIAL_CRIF_HM_SCORE"
+  ],
+  "relative_field_regions": {
+    "COMMERCIAL_CRIF_ISSUE_DATE": [0.45, 0.00, 1.00, 0.24],
+    "COMMERCIAL_CRIF_SCORE": [0.00, 0.22, 1.00, 0.58],
+    "COMMERCIAL_CRIF_HM_SCORE": [0.00, 0.22, 1.00, 0.58]
+  },
+  "field_extraction_rules": {
+    "COMMERCIAL_CRIF_ISSUE_DATE": "Upper-right Issue Date corner; exclude loan/history/account dates",
+    "COMMERCIAL_CRIF_HM_SCORE": "Numeric CRIF HM Score adjacent to PERFORM COMMERCIAL 2.0"
+  },
+  "validation_rules": {
+    "COMMERCIAL_CRIF_HM_SCORE": "^(?:[3-8][0-9]{2}|900|NH|NA)$"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.50
+  },
+  "alternative_label_patterns": {
+    "COMMERCIAL_CRIF_ISSUE_DATE": ["Issue Date", "Date of Issue", "Report Issue Date"],
+    "COMMERCIAL_CRIF_HM_SCORE": ["CRIF HM Score", "PERFORM COMMERCIAL 2.0", "CRIF Commercial Score"]
+  },
+  "supported_languages": ["eng"]
+}
+

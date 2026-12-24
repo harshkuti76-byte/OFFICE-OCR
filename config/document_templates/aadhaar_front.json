@@ -1,0 +1,47 @@
+{
+  "template_id": "aadhaar_front_v1",
+  "document_type": "AADHAAR_CARD",
+  "card_type": "AADHAAR_FRONT",
+  "layout_version": "front_card_v1",
+  "recognition_keywords": {
+    "positive": ["unique identification authority of india", "government of india", "dob", "year of birth", "male", "female", "आधार", "આધાર"],
+    "negative": ["income tax department", "address:", "s/o", "w/o", "d/o", "c/o"]
+  },
+  "semantic_field_labels": [
+    "AADHAAR_CARDHOLDER_NAME",
+    "AADHAAR_DOB",
+    "AADHAAR_YEAR_OF_BIRTH",
+    "AADHAAR_NUMBER"
+  ],
+  "relative_field_regions": {
+    "issuing_authority": [0.05, 0.02, 0.95, 0.22],
+    "photograph": [0.05, 0.24, 0.30, 0.70],
+    "AADHAAR_CARDHOLDER_NAME": [0.30, 0.22, 0.85, 0.42],
+    "AADHAAR_DOB": [0.30, 0.40, 0.78, 0.56],
+    "AADHAAR_YEAR_OF_BIRTH": [0.30, 0.40, 0.78, 0.56],
+    "gender": [0.30, 0.54, 0.72, 0.68],
+    "AADHAAR_NUMBER": [0.18, 0.72, 0.84, 0.92],
+    "qr_code": [0.74, 0.24, 0.96, 0.70]
+  },
+  "field_extraction_rules": {
+    "AADHAAR_CARDHOLDER_NAME": "Person name in English/Gujarati/Hindi above DOB/YOB and right of photo",
+    "AADHAAR_DOB": "Full DOB for identity cross-check against PAN; never fabricate DD/MM from YOB",
+    "AADHAAR_YEAR_OF_BIRTH": "4-digit birth year recorded as metadata only when full DOB is absent",
+    "AADHAAR_NUMBER": "12-digit Verhoeff-valid Aadhaar or masked XXXX XXXX NNNN; exclude VID/EID/Mobile"
+  },
+  "validation_rules": {
+    "AADHAAR_NUMBER": "12 digits + Verhoeff checksum (preserve masked XXXX XXXX NNNN as incomplete)",
+    "AADHAAR_DOB": "DD/MM/YYYY calendar date; exclude Issue/Download/Print dates"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.50,
+    "address_retry_threshold": 0.65
+  },
+  "alternative_label_patterns": {
+    "AADHAAR_CARDHOLDER_NAME": ["Name", "નામ", "नाम"],
+    "AADHAAR_DOB": ["DOB", "Date of Birth", "જન્મ તારીખ", "જન્મ તારીખ/DOB", "जन्म तिथि", "जन्म तिथि/DOB"],
+    "AADHAAR_YEAR_OF_BIRTH": ["Year of Birth", "YOB", "જન્મ વર્ષ", "जन्म वर्ष"]
+  },
+  "supported_languages": ["eng", "guj", "hin"]
+}
+

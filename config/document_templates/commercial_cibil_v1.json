@@ -1,0 +1,35 @@
+{
+  "template_id": "COMMERCIAL_CIBIL_V1",
+  "document_type": "COMMERCIAL_CIBIL",
+  "card_type": "COMMERCIAL_CIR",
+  "layout_version": "1.0",
+  "recognition_keywords": {
+    "strong": ["COMMERCIAL CREDIT INFORMATION REPORT", "CIBIL COMMERCIAL RANK", "TRANSUNION CIBIL RANK"],
+    "moderate": ["BORROWER PROFILE", "CREDIT FACILITY DETAILS - AS BORROWER", "REPORT ORDER NO", "REPORT ORDER DATE"]
+  },
+  "semantic_field_labels": [
+    "FIRM_NAME", "FIRM_MOBILE", "FIRM_EMAIL", "FIRM_REG_ADDRESS",
+    "FIRM_PAN", "FIRM_UDYAM", "COMM_CIBIL_RANK", "COMM_CIBIL_DATE"
+  ],
+  "relative_field_regions": {
+    "header_metadata": [0.0, 0.0, 1.0, 0.14],
+    "borrower_profile": [0.0, 0.14, 0.55, 0.70],
+    "cibil_rank": [0.48, 0.14, 1.0, 0.38]
+  },
+  "field_extraction_rules": {
+    "COMM_CIBIL_RANK": "CMR-(?:10|[1-9])",
+    "COMM_CIBIL_DATE": "REPORT ORDER DATE (DD-MMM-YYYY or DD/MM/YYYY -> DD/MM/YYYY)",
+    "REPORT_REFERENCE": "REPORT ORDER NO (stop before REPORT ORDER DATE)",
+    "ACCOUNTS": "Section 11 CREDIT FACILITY DETAILS - AS BORROWER (deduplicated by ACCOUNT NO)"
+  },
+  "validation_rules": {
+    "COMM_CIBIL_RANK": "CMR_1_TO_10",
+    "FIRM_PAN": "PAN_FORMAT",
+    "FIRM_MOBILE": "INDIAN_10_DIGIT"
+  },
+  "confidence_thresholds": {
+    "default": 0.85
+  },
+  "supported_languages": ["eng"]
+}
+

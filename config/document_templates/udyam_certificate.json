@@ -1,0 +1,32 @@
+{
+  "template_id": "udyam_msme_v1",
+  "document_type": "UDYAM_CERTIFICATE",
+  "card_type": "UDYAM_CERTIFICATE",
+  "layout_version": "udyam_msme_v1",
+  "recognition_keywords": {
+    "positive": ["udyam registration certificate", "ministry of micro", "national industry classification"],
+    "negative": ["form gst reg-06", "cibil", "crif"]
+  },
+  "semantic_field_labels": [
+    "FIRM_REGISTERED_ADDRESS"
+  ],
+  "relative_field_regions": {
+    "FIRM_REGISTERED_ADDRESS": [0.05, 0.32, 0.95, 0.65],
+    "nic_table": [0.05, 0.45, 0.95, 0.92]
+  },
+  "field_extraction_rules": {
+    "FIRM_REGISTERED_ADDRESS": "Fallback source from Official Address of Enterprise table when GST address is missing/conflicting",
+    "FACTIVITY": "Prefer NIC 5 Digit description from NATIONAL INDUSTRY CLASSIFICATION CODE(S)"
+  },
+  "validation_rules": {
+    "FIRM_UDYAM": "^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.50
+  },
+  "alternative_label_patterns": {
+    "FIRM_REGISTERED_ADDRESS": ["Official Address of Enterprise", "Official Address"]
+  },
+  "supported_languages": ["eng"]
+}
+

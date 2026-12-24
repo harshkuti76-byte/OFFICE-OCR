@@ -1,0 +1,141 @@
+{
+  "model_version": "pan_aadhaar_nb_v1",
+  "split_strategy": "strict_client_id_holdout (zero client leakage)",
+  "train_clients": 20,
+  "val_clients": 5,
+  "unseen_test_clients": 7,
+  "train_tokens": 960,
+  "vocab_size": 91,
+  "val_metrics": {
+    "total_tokens": 240,
+    "overall_correct": 235,
+    "overall_accuracy": 0.9792,
+    "semantic_field_total": 145,
+    "semantic_field_correct": 145,
+    "semantic_field_accuracy": 1.0,
+    "per_label": {
+      "O": {
+        "total": 95,
+        "correct": 90
+      },
+      "PAN_CARDHOLDER_NAME": {
+        "total": 15,
+        "correct": 15
+      },
+      "PAN_FATHER_NAME": {
+        "total": 15,
+        "correct": 15
+      },
+      "PAN_DOB": {
+        "total": 15,
+        "correct": 15
+      },
+      "PAN_NUMBER": {
+        "total": 15,
+        "correct": 15
+      },
+      "AADHAAR_CARDHOLDER_NAME": {
+        "total": 15,
+        "correct": 15
+      },
+      "AADHAAR_DOB": {
+        "total": 10,
+        "correct": 10
+      },
+      "AADHAAR_NUMBER": {
+        "total": 25,
+        "correct": 25
+      },
+      "AADHAAR_ADDRESS": {
+        "total": 10,
+        "correct": 10
+      },
+      "ADDRESS_CITY": {
+        "total": 5,
+        "correct": 5
+      },
+      "ADDRESS_DISTRICT": {
+        "total": 5,
+        "correct": 5
+      },
+      "ADDRESS_STATE": {
+        "total": 5,
+        "correct": 5
+      },
+      "ADDRESS_PINCODE": {
+        "total": 5,
+        "correct": 5
+      },
+      "AADHAAR_YEAR_OF_BIRTH": {
+        "total": 5,
+        "correct": 5
+      }
+    }
+  },
+  "unseen_test_metrics": {
+    "total_tokens": 336,
+    "overall_correct": 329,
+    "overall_accuracy": 0.9792,
+    "semantic_field_total": 203,
+    "semantic_field_correct": 203,
+    "semantic_field_accuracy": 1.0,
+    "per_label": {
+      "O": {
+        "total": 133,
+        "correct": 126
+      },
+      "PAN_CARDHOLDER_NAME": {
+        "total": 21,
+        "correct": 21
+      },
+      "PAN_FATHER_NAME": {
+        "total": 21,
+        "correct": 21
+      },
+      "PAN_DOB": {
+        "total": 21,
+        "correct": 21
+      },
+      "PAN_NUMBER": {
+        "total": 21,
+        "correct": 21
+      },
+      "AADHAAR_CARDHOLDER_NAME": {
+        "total": 21,
+        "correct": 21
+      },
+      "AADHAAR_DOB": {
+        "total": 14,
+        "correct": 14
+      },
+      "AADHAAR_NUMBER": {
+        "total": 35,
+        "correct": 35
+      },
+      "AADHAAR_ADDRESS": {
+        "total": 14,
+        "correct": 14
+      },
+      "ADDRESS_CITY": {
+        "total": 7,
+        "correct": 7
+      },
+      "ADDRESS_DISTRICT": {
+        "total": 7,
+        "correct": 7
+      },
+      "ADDRESS_STATE": {
+        "total": 7,
+        "correct": 7
+      },
+      "ADDRESS_PINCODE": {
+        "total": 7,
+        "correct": 7
+      },
+      "AADHAAR_YEAR_OF_BIRTH": {
+        "total": 7,
+        "correct": 7
+      }
+    }
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "template_id": "eaadhaar_v1",
+  "document_type": "AADHAAR_CARD",
+  "card_type": "E_AADHAAR",
+  "layout_version": "digital_eaadhaar_v1",
+  "recognition_keywords": {
+    "positive": ["download date", "e-aadhaar", "eaadhaar", "electronically generated letter", "enrolment no", "vid"],
+    "negative": ["income tax department", "permanent account number"]
+  },
+  "semantic_field_labels": [
+    "AADHAAR_CARDHOLDER_NAME",
+    "AADHAAR_DOB",
+    "AADHAAR_YEAR_OF_BIRTH",
+    "AADHAAR_NUMBER",
+    "AADHAAR_ADDRESS",
+    "ADDRESS_CITY",
+    "ADDRESS_DISTRICT",
+    "ADDRESS_STATE",
+    "ADDRESS_PINCODE"
+  ],
+  "relative_field_regions": {
+    "top_banner": [0.05, 0.04, 0.95, 0.22],
+    "AADHAAR_ADDRESS": [0.06, 0.22, 0.62, 0.50],
+    "AADHAAR_CARDHOLDER_NAME": [0.10, 0.64, 0.48, 0.74],
+    "AADHAAR_DOB": [0.10, 0.72, 0.45, 0.80],
+    "AADHAAR_NUMBER": [0.08, 0.82, 0.92, 0.94]
+  },
+  "field_extraction_rules": {
+    "AADHAAR_DOB": "Extract DOB only; strictly ignore Download Date / Issue Date / Generation Date",
+    "AADHAAR_NUMBER": "12-digit or masked XXXX XXXX NNNN; exclude 14-digit EID & 16-digit VID",
+    "AADHAAR_ADDRESS": "Full address block from letter or back panel"
+  },
+  "validation_rules": {
+    "AADHAAR_DOB": "Reject Download Date / Issue Date",
+    "AADHAAR_NUMBER": "Verhoeff checksum for unmasked 12 digits; preserve masked XXXX XXXX NNNN"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.60,
+    "address_retry_threshold": 0.65
+  },
+  "alternative_label_patterns": {
+    "excluded_dates": ["Download Date", "Issue Date", "Generation Date"],
+    "AADHAAR_ADDRESS": ["Address", "સરનામું", "पता"]
+  },
+  "supported_languages": ["eng", "guj", "hin"]
+}
+

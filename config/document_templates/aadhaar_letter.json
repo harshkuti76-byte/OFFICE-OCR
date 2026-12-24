@@ -1,0 +1,47 @@
+{
+  "template_id": "aadhaar_letter_v1",
+  "document_type": "AADHAAR_CARD",
+  "card_type": "AADHAAR_LETTER",
+  "layout_version": "uidai_full_letter_v1",
+  "recognition_keywords": {
+    "positive": ["enrolment no", "enrolment", "to,", "your aadhaar no", "vid", "download date", "issue date"],
+    "negative": ["pvc card", "income tax department"]
+  },
+  "semantic_field_labels": [
+    "AADHAAR_CARDHOLDER_NAME",
+    "AADHAAR_DOB",
+    "AADHAAR_YEAR_OF_BIRTH",
+    "AADHAAR_NUMBER",
+    "AADHAAR_ADDRESS",
+    "ADDRESS_CITY",
+    "ADDRESS_DISTRICT",
+    "ADDRESS_STATE",
+    "ADDRESS_PINCODE"
+  ],
+  "relative_field_regions": {
+    "enrolment_header": [0.05, 0.08, 0.95, 0.25],
+    "AADHAAR_ADDRESS": [0.05, 0.24, 0.60, 0.48],
+    "AADHAAR_NUMBER": [0.05, 0.50, 0.95, 0.95],
+    "cutout_front": [0.05, 0.62, 0.50, 0.95],
+    "cutout_back": [0.50, 0.62, 0.95, 0.95]
+  },
+  "field_extraction_rules": {
+    "AADHAAR_CARDHOLDER_NAME": "Recipient line after 'To' or cutout card Name",
+    "AADHAAR_ADDRESS": "Full address block inside upper 'To' section or lower-right cutout back block",
+    "AADHAAR_NUMBER": "12-digit number after 'Your Aadhaar No.' excluding 14-digit Enrolment No and 16-digit VID"
+  },
+  "validation_rules": {
+    "AADHAAR_NUMBER": "Exclude xxxx/xxxxx/xxxxx EID and 16-digit VID; Verhoeff check",
+    "AADHAAR_DOB": "Exclude Download Date / Issue Date / Generation Date"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.55,
+    "address_retry_threshold": 0.65
+  },
+  "alternative_label_patterns": {
+    "AADHAAR_NUMBER": ["Your Aadhaar No", "આધાર નંબર", "आधार नंबर"],
+    "AADHAAR_ADDRESS": ["Address", "To", "સરનામું", "पता"]
+  },
+  "supported_languages": ["eng", "guj", "hin"]
+}
+

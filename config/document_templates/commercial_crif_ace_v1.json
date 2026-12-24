@@ -1,0 +1,35 @@
+{
+  "template_id": "COMMERCIAL_CRIF_ACE_V1",
+  "document_type": "COMMERCIAL_CRIF",
+  "card_type": "COMMERCIAL_ACE_REPORT",
+  "layout_version": "1.0",
+  "recognition_keywords": {
+    "strong": ["COMMERCIAL ACE", "CRIF HIGH MARK SCORE(S)", "PERFORM COMMERCIAL"],
+    "moderate": ["CHM Ref #", "Borrower Summary", "Loan Terms For", "Account/ Trade History"]
+  },
+  "semantic_field_labels": [
+    "FIRM_NAME", "FIRM_MOBILE", "FIRM_EMAIL", "FIRM_REG_ADDRESS",
+    "FIRM_PAN", "COMM_CRIF_SCORE", "COMM_CRIF_DATE"
+  ],
+  "relative_field_regions": {
+    "header_metadata": [0.60, 0.0, 1.0, 0.12],
+    "borrower_details": [0.0, 0.08, 1.0, 0.28],
+    "score_section": [0.0, 0.25, 1.0, 0.36]
+  },
+  "field_extraction_rules": {
+    "COMM_CRIF_SCORE": "PERFORM COMMERCIAL 2.0 score (300-900, excluding Score Range : 300-900)",
+    "COMM_CRIF_DATE": "Date of Issue (DD-MM-YYYY -> DD/MM/YYYY)",
+    "REPORT_REFERENCE": "CHM Ref # (stop before Prepared For)",
+    "ACCOUNTS": "Loan Terms For blocks (deduplicated by Account #, exact INR Current Balance preferred over Crores summary)"
+  },
+  "validation_rules": {
+    "COMM_CRIF_SCORE": "SCORE_300_TO_900",
+    "FIRM_PAN": "PAN_FORMAT",
+    "FIRM_MOBILE": "INDIAN_10_DIGIT"
+  },
+  "confidence_thresholds": {
+    "default": 0.85
+  },
+  "supported_languages": ["eng"]
+}
+

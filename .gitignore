@@ -1,0 +1,44 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.coverage
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Environment & credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Temporary documents, exports, databases, and local models
+temporary_storage/*
+!temporary_storage/.gitkeep
+data/
+exports/*
+!exports/.gitkeep
+models/*
+!models/.gitkeep
+storage/.pids
+storage/documents/*
+!storage/documents/.gitkeep
+storage/corrections/*
+!storage/corrections/.gitkeep
+storage/exports/*
+!storage/exports/.gitkeep
+storage/synthetic_browser_test/*
+!storage/synthetic_browser_test/.gitkeep
+OCR-Service/tmp_jobs/*
+!OCR-Service/tmp_jobs/.gitkeep
+backend/target/
+*.db
+*.sqlite
+*.sqlite3
+*.log

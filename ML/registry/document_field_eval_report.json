@@ -1,0 +1,125 @@
+{
+  "model_version": "doc_fields_nb_v2",
+  "split_strategy": "strict_client_id_holdout",
+  "train_clients": 24,
+  "val_clients": 5,
+  "unseen_test_clients": 7,
+  "train_tokens": 672,
+  "vocab_size": 57,
+  "val_metrics": {
+    "total_tokens": 140,
+    "overall_correct": 125,
+    "overall_accuracy": 0.8929,
+    "semantic_field_total": 60,
+    "semantic_field_correct": 60,
+    "semantic_field_accuracy": 1.0,
+    "per_label": {
+      "O": {
+        "total": 80,
+        "correct": 65
+      },
+      "FIRM_REGISTERED_ADDRESS": {
+        "total": 5,
+        "correct": 5
+      },
+      "GST_VALIDITY_FROM_DATE": {
+        "total": 5,
+        "correct": 5
+      },
+      "COMMERCIAL_CIBIL_SCORE": {
+        "total": 5,
+        "correct": 5
+      },
+      "COMMERCIAL_CRIF_ISSUE_DATE": {
+        "total": 5,
+        "correct": 5
+      },
+      "COMMERCIAL_CRIF_SCORE": {
+        "total": 5,
+        "correct": 5
+      },
+      "PERSONAL_CIBIL_REPORT_DATE": {
+        "total": 5,
+        "correct": 5
+      },
+      "PROPRIETOR_NAME": {
+        "total": 10,
+        "correct": 10
+      },
+      "PERSONAL_CIBIL_SCORE": {
+        "total": 5,
+        "correct": 5
+      },
+      "PERSONAL_CRIF_REPORT_DATE": {
+        "total": 5,
+        "correct": 5
+      },
+      "PERSONAL_CRIF_SCORE": {
+        "total": 5,
+        "correct": 5
+      },
+      "PROPRIETOR_RESIDENTIAL_ADDRESS": {
+        "total": 5,
+        "correct": 5
+      }
+    }
+  },
+  "unseen_test_metrics": {
+    "total_tokens": 196,
+    "overall_correct": 175,
+    "overall_accuracy": 0.8929,
+    "semantic_field_total": 84,
+    "semantic_field_correct": 84,
+    "semantic_field_accuracy": 1.0,
+    "per_label": {
+      "O": {
+        "total": 112,
+        "correct": 91
+      },
+      "FIRM_REGISTERED_ADDRESS": {
+        "total": 7,
+        "correct": 7
+      },
+      "GST_VALIDITY_FROM_DATE": {
+        "total": 7,
+        "correct": 7
+      },
+      "COMMERCIAL_CIBIL_SCORE": {
+        "total": 7,
+        "correct": 7
+      },
+      "COMMERCIAL_CRIF_ISSUE_DATE": {
+        "total": 7,
+        "correct": 7
+      },
+      "COMMERCIAL_CRIF_SCORE": {
+        "total": 7,
+        "correct": 7
+      },
+      "PERSONAL_CIBIL_REPORT_DATE": {
+        "total": 7,
+        "correct": 7
+      },
+      "PROPRIETOR_NAME": {
+        "total": 14,
+        "correct": 14
+      },
+      "PERSONAL_CIBIL_SCORE": {
+        "total": 7,
+        "correct": 7
+      },
+      "PERSONAL_CRIF_REPORT_DATE": {
+        "total": 7,
+        "correct": 7
+      },
+      "PERSONAL_CRIF_SCORE": {
+        "total": 7,
+        "correct": 7
+      },
+      "PROPRIETOR_RESIDENTIAL_ADDRESS": {
+        "total": 7,
+        "correct": 7
+      }
+    }
+  }
+}

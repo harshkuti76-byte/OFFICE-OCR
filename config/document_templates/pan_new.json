@@ -1,0 +1,49 @@
+{
+  "template_id": "pan_new_v1",
+  "document_type": "PAN_CARD",
+  "card_type": "PAN_NEW",
+  "layout_version": "new_qr_physical_v1",
+  "recognition_keywords": {
+    "positive": ["income tax department", "permanent account number card", "father's name", "date of birth"],
+    "negative": ["e-permanent account number", "nsdl e-gov", "utiitsl e-pan"]
+  },
+  "semantic_field_labels": [
+    "PAN_CARDHOLDER_NAME",
+    "PAN_FATHER_NAME",
+    "PAN_DOB",
+    "PAN_NUMBER"
+  ],
+  "relative_field_regions": {
+    "issuing_authority": [0.02, 0.02, 0.98, 0.22],
+    "PAN_NUMBER": [0.22, 0.20, 0.64, 0.34],
+    "PAN_CARDHOLDER_NAME": [0.04, 0.34, 0.62, 0.50],
+    "PAN_FATHER_NAME": [0.04, 0.50, 0.62, 0.66],
+    "PAN_DOB": [0.04, 0.66, 0.44, 0.80],
+    "photograph": [0.74, 0.55, 0.96, 0.92],
+    "signature": [0.46, 0.74, 0.72, 0.92],
+    "qr_code": [0.64, 0.18, 0.96, 0.54]
+  },
+  "field_extraction_rules": {
+    "PAN_CARDHOLDER_NAME": "Value following explicit Name / नाम label",
+    "PAN_FATHER_NAME": "Value following explicit Father's Name / पिता का नाम label",
+    "PAN_DOB": "Value following Date of Birth / DOB / जन्म तिथि label",
+    "PAN_NUMBER": "10-character alphanumeric PAN near Permanent Account Number Card header"
+  },
+  "validation_rules": {
+    "PAN_NUMBER": "^[A-Z]{5}[0-9]{4}[A-Z]$",
+    "PAN_DOB": "DD/MM/YYYY calendar date 1900..today",
+    "PAN_FATHER_NAME": "Must differ from PAN_CARDHOLDER_NAME"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.55,
+    "dob_retry_threshold": 0.75
+  },
+  "alternative_label_patterns": {
+    "PAN_CARDHOLDER_NAME": ["Name", "Cardholder Name", "नाम"],
+    "PAN_FATHER_NAME": ["Father's Name", "Fathers Name", "Father Name", "पिता का नाम"],
+    "PAN_DOB": ["Date of Birth", "DOB", "जन्म तिथि", "Birth Date"],
+    "PAN_NUMBER": ["Permanent Account Number Card", "Permanent Account Number", "PAN"]
+  },
+  "supported_languages": ["eng", "hin"]
+}
+

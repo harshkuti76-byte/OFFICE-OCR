@@ -1,0 +1,33 @@
+{
+  "template_id": "commercial_cibil_v1",
+  "document_type": "COMMERCIAL_CIBIL",
+  "card_type": "COMMERCIAL_CIBIL",
+  "layout_version": "cibil_cmr_v1",
+  "recognition_keywords": {
+    "positive": ["commercial credit information report", "cibil rank", "report order date", "cmr-"],
+    "negative": ["consumer credit information report", "crif high mark"]
+  },
+  "semantic_field_labels": [
+    "COMMERCIAL_CIBIL_SCORE"
+  ],
+  "relative_field_regions": {
+    "COMM_CIBIL_DATE": [0.04, 0.04, 0.96, 0.28],
+    "COMM_CIBIL_RANK": [0.04, 0.16, 0.60, 0.45],
+    "COMMERCIAL_CIBIL_SCORE": [0.04, 0.16, 0.60, 0.45]
+  },
+  "field_extraction_rules": {
+    "COMM_CIBIL_DATE": "Upper header Report Order Date (including dd-MMM-yyyy)",
+    "COMM_CIBIL_RANK": "CMR-1..CMR-10"
+  },
+  "validation_rules": {
+    "COMM_CIBIL_RANK": "^CMR-(?:10|[1-9])$"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.55
+  },
+  "alternative_label_patterns": {
+    "COMM_CIBIL_DATE": ["Report Order Date", "Report Order Dt", "Report Ordered Date"]
+  },
+  "supported_languages": ["eng"]
+}
+

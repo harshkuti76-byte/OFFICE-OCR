@@ -1,0 +1,26 @@
+{
+  "dataset_version": "2.0",
+  "local_only": true,
+  "approved_annotations_required": true,
+  "train_on_unverified_ocr_allowed": false,
+  "group_split_policy": {
+    "strategy": "GroupKFold",
+    "group_key": "customer_group_id",
+    "train_ratio": 0.7,
+    "validation_ratio": 0.15,
+    "test_ratio": 0.15,
+    "prevent_customer_leakage": true
+  },
+  "inference_policy": {
+    "primary": "deterministic_rules",
+    "fallback": "layoutlmv3_or_classifier_only_when_evaluated",
+    "retain_baseline_if_worse": true
+  },
+  "training_status": {
+    "verified_customer_groups_count": 0,
+    "minimum_groups_required_to_train": 15,
+    "trained_model_available": false,
+    "notes": "Training not executed: waiting for employee-approved annotations under ML/annotations/"
+  }
+}
+

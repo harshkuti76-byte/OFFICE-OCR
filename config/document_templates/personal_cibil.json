@@ -1,0 +1,70 @@
+{
+  "template_id": "personal_cibil_v1",
+  "document_type": "PERSONAL_CIBIL",
+  "card_type": "PERSONAL_CIBIL",
+  "layout_version": "cibil_personal_v1",
+  "recognition_keywords": {
+    "positive": [
+      "cibil transunion score",
+      "consumer credit information report",
+      "report date/time"
+    ],
+    "negative": [
+      "commercial credit information report",
+      "cmr-"
+    ]
+  },
+  "semantic_field_labels": [
+    "PROPRIETOR_NAME",
+    "PERSONAL_CIBIL_SCORE",
+    "PERSONAL_CIBIL_TRANSUNION_SCORE",
+    "PERSONAL_CIBIL_REPORT_DATE"
+  ],
+  "relative_field_regions": {
+    "PROPRIETOR_NAME": [
+      0.04,
+      0.12,
+      0.55,
+      0.24
+    ],
+    "PERSONAL_CIBIL_REPORT_DATE": [
+      0.00,
+      0.00,
+      0.55,
+      0.28
+    ],
+    "PERSONAL_CIBIL_SCORE": [
+      0.04,
+      0.22,
+      0.96,
+      0.55
+    ],
+    "PERSONAL_CIBIL_TRANSUNION_SCORE": [
+      0.04,
+      0.22,
+      0.96,
+      0.55
+    ]
+  },
+  "field_extraction_rules": {
+    "PERSONAL_CIBIL_TRANSUNION_SCORE": "Large-font numeric score (300-900) below CIBIL TRANSUNION SCORE(S) heading after proprietor identity match; special status preserved for review",
+    "PERSONAL_CIBIL_REPORT_DATE": "Upper-left Report Date & Time stripped of time/AM-PM/TZ and normalized to DD-MM-YYYY strictly for PCIBILDATE'"
+  },
+  "validation_rules": {
+    "PERSONAL_CIBIL_TRANSUNION_SCORE": "^[3-9][0-9]{2}$"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.55
+  },
+  "alternative_label_patterns": {
+    "PERSONAL_CIBIL_REPORT_DATE": [
+      "Report Date/Time",
+      "Report Date & Time",
+      "Report Date",
+      "Date/Time"
+    ]
+  },
+  "supported_languages": [
+    "eng"
+  ]
+}

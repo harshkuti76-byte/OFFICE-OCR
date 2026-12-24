@@ -1,0 +1,49 @@
+{
+  "template_id": "aadhaar_pvc_v1",
+  "document_type": "AADHAAR_CARD",
+  "card_type": "AADHAAR_PVC",
+  "layout_version": "pvc_card_v1",
+  "recognition_keywords": {
+    "positive": ["issue date", "print date", "vid", "mera aadhaar meri pehchan"],
+    "negative": ["income tax department", "enrolment no"]
+  },
+  "semantic_field_labels": [
+    "AADHAAR_CARDHOLDER_NAME",
+    "AADHAAR_DOB",
+    "AADHAAR_YEAR_OF_BIRTH",
+    "AADHAAR_NUMBER",
+    "AADHAAR_ADDRESS",
+    "ADDRESS_CITY",
+    "ADDRESS_DISTRICT",
+    "ADDRESS_STATE",
+    "ADDRESS_PINCODE"
+  ],
+  "relative_field_regions": {
+    "issuing_authority": [0.05, 0.02, 0.95, 0.22],
+    "photograph": [0.05, 0.22, 0.28, 0.68],
+    "AADHAAR_CARDHOLDER_NAME": [0.28, 0.22, 0.80, 0.42],
+    "AADHAAR_DOB": [0.28, 0.40, 0.72, 0.56],
+    "AADHAAR_NUMBER": [0.16, 0.72, 0.82, 0.88],
+    "AADHAAR_ADDRESS": [0.05, 0.20, 0.68, 0.78],
+    "qr_code": [0.68, 0.20, 0.96, 0.72]
+  },
+  "field_extraction_rules": {
+    "AADHAAR_DOB": "Extract DOB only; strictly ignore vertical/side Issue Date and Print Date on PVC card",
+    "AADHAAR_NUMBER": "Ignore 16-digit VID above/below Aadhaar number",
+    "AADHAAR_ADDRESS": "Multiline address on PVC reverse side"
+  },
+  "validation_rules": {
+    "AADHAAR_DOB": "Reject Issue Date / Print Date",
+    "AADHAAR_NUMBER": "Exclude 16-digit VID; Verhoeff check"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.55,
+    "address_retry_threshold": 0.65
+  },
+  "alternative_label_patterns": {
+    "excluded_dates": ["Issue Date", "Print Date", "Download Date"],
+    "AADHAAR_ADDRESS": ["Address", "સરનામું", "पता"]
+  },
+  "supported_languages": ["eng", "guj", "hin"]
+}
+

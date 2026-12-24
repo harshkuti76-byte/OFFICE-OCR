@@ -1,0 +1,42 @@
+{
+  "template_id": "aadhaar_back_v1",
+  "document_type": "AADHAAR_CARD",
+  "card_type": "AADHAAR_BACK",
+  "layout_version": "back_card_v1",
+  "recognition_keywords": {
+    "positive": ["address", "સરનામું", "पता", "1947", "help@uidai", "s/o", "w/o", "d/o", "c/o"],
+    "negative": ["income tax department", "year of birth", "father's name"]
+  },
+  "semantic_field_labels": [
+    "AADHAAR_ADDRESS",
+    "ADDRESS_CITY",
+    "ADDRESS_DISTRICT",
+    "ADDRESS_STATE",
+    "ADDRESS_PINCODE",
+    "AADHAAR_NUMBER"
+  ],
+  "relative_field_regions": {
+    "issuing_authority": [0.04, 0.02, 0.96, 0.18],
+    "AADHAAR_ADDRESS": [0.04, 0.18, 0.68, 0.78],
+    "qr_code": [0.68, 0.18, 0.96, 0.74],
+    "AADHAAR_NUMBER": [0.16, 0.74, 0.84, 0.90],
+    "footer": [0.04, 0.88, 0.96, 0.99]
+  },
+  "field_extraction_rules": {
+    "AADHAAR_ADDRESS": "Multiline reading-order address in left column [x < 0.72] ending at 6-digit PIN; exclude QR and UIDAI 1947 footer",
+    "AADHAAR_NUMBER": "12-digit Aadhaar or masked XXXX XXXX NNNN at bottom center; exclude 16-digit VID"
+  },
+  "validation_rules": {
+    "ADDRESS_PINCODE": "^[1-9][0-9]{5}$",
+    "AADHAAR_NUMBER": "12 digits + Verhoeff checksum (preserve masked XXXX XXXX NNNN)"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.45,
+    "address_retry_threshold": 0.65
+  },
+  "alternative_label_patterns": {
+    "AADHAAR_ADDRESS": ["Address", "Residential Address", "સરનામું", "पता", "S/O", "W/O", "D/O", "C/O"]
+  },
+  "supported_languages": ["eng", "guj", "hin"]
+}
+

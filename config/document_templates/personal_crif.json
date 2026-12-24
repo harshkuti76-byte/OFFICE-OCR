@@ -1,0 +1,35 @@
+{
+  "template_id": "personal_crif_v1",
+  "document_type": "PERSONAL_CRIF",
+  "card_type": "PERSONAL_CRIF",
+  "layout_version": "crif_personal_v1",
+  "recognition_keywords": {
+    "positive": ["crif high mark", "perform consumer", "gender:", "account summary"],
+    "negative": ["perform commercial", "legal constitution"]
+  },
+  "semantic_field_labels": [
+    "PROPRIETOR_NAME",
+    "PERSONAL_CRIF_SCORE",
+    "PERSONAL_CRIF_REPORT_DATE"
+  ],
+  "relative_field_regions": {
+    "PROPRIETOR_NAME": [0.00, 0.04, 0.85, 0.20],
+    "PERSONAL_CRIF_REPORT_DATE": [0.45, 0.00, 1.00, 0.25],
+    "PERSONAL_CRIF_SCORE": [0.00, 0.22, 1.00, 0.58]
+  },
+  "field_extraction_rules": {
+    "PERSONAL_CRIF_SCORE": "Verified proprietor personal CRIF score (never another individual's score)",
+    "PERSONAL_CRIF_REPORT_DATE": "Upper-right Date of Issue normalized to DD-MM-YYYY strictly for PCRIFDATE' (never copied from or to PCIBILDATE')"
+  },
+  "validation_rules": {
+    "PERSONAL_CRIF_SCORE": "^(?:[3-9][0-9]{2}|NA|NH)$"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.50
+  },
+  "alternative_label_patterns": {
+    "PERSONAL_CRIF_REPORT_DATE": ["Issue Date", "Date of Issue", "Report Date"]
+  },
+  "supported_languages": ["eng"]
+}
+

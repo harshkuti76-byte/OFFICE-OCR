@@ -1,0 +1,139 @@
+{
+  "model_type": "FilenameContentMultinomialNaiveBayes",
+  "split_strategy": "strict_client_id_holdout (zero client leakage)",
+  "train_clients": 15,
+  "val_clients": 4,
+  "unseen_test_clients": 5,
+  "train_samples": 263,
+  "val_metrics": {
+    "total": 70,
+    "model_correct": 70,
+    "model_accuracy": 1.0,
+    "baseline_rules_accuracy": 0.9429,
+    "per_class": {
+      "PAN_CARD": {
+        "total": 8,
+        "correct": 8
+      },
+      "AADHAAR_FRONT": {
+        "total": 8,
+        "correct": 8
+      },
+      "AADHAAR_BACK": {
+        "total": 8,
+        "correct": 8
+      },
+      "COMBINED_PAN_AADHAAR": {
+        "total": 4,
+        "correct": 4
+      },
+      "UDYAM_CERTIFICATE": {
+        "total": 4,
+        "correct": 4
+      },
+      "GST_CERTIFICATE": {
+        "total": 5,
+        "correct": 5
+      },
+      "COMMERCIAL_CIBIL": {
+        "total": 4,
+        "correct": 4
+      },
+      "PERSONAL_CIBIL": {
+        "total": 4,
+        "correct": 4
+      },
+      "COMMERCIAL_CRIF": {
+        "total": 4,
+        "correct": 4
+      },
+      "PERSONAL_CRIF": {
+        "total": 5,
+        "correct": 5
+      },
+      "AUDIT_REPORT": {
+        "total": 4,
+        "correct": 4
+      },
+      "ITR": {
+        "total": 4,
+        "correct": 4
+      },
+      "SALES_REGISTER": {
+        "total": 4,
+        "correct": 4
+      },
+      "UNKNOWN": {
+        "total": 4,
+        "correct": 4
+      }
+    }
+  },
+  "unseen_test_metrics": {
+    "total": 87,
+    "model_correct": 87,
+    "model_accuracy": 1.0,
+    "baseline_rules_accuracy": 0.9425,
+    "per_class": {
+      "PAN_CARD": {
+        "total": 10,
+        "correct": 10
+      },
+      "AADHAAR_FRONT": {
+        "total": 10,
+        "correct": 10
+      },
+      "AADHAAR_BACK": {
+        "total": 10,
+        "correct": 10
+      },
+      "COMBINED_PAN_AADHAAR": {
+        "total": 5,
+        "correct": 5
+      },
+      "UDYAM_CERTIFICATE": {
+        "total": 5,
+        "correct": 5
+      },
+      "GST_CERTIFICATE": {
+        "total": 6,
+        "correct": 6
+      },
+      "COMMERCIAL_CIBIL": {
+        "total": 5,
+        "correct": 5
+      },
+      "PERSONAL_CIBIL": {
+        "total": 5,
+        "correct": 5
+      },
+      "COMMERCIAL_CRIF": {
+        "total": 5,
+        "correct": 5
+      },
+      "PERSONAL_CRIF": {
+        "total": 6,
+        "correct": 6
+      },
+      "AUDIT_REPORT": {
+        "total": 5,
+        "correct": 5
+      },
+      "ITR": {
+        "total": 5,
+        "correct": 5
+      },
+      "SALES_REGISTER": {
+        "total": 5,
+        "correct": 5
+      },
+      "UNKNOWN": {
+        "total": 5,
+        "correct": 5
+      }
+    }
+  },
+  "model_saved": true,
+  "model_path": "ML\\models\\filename_doc_classifier.json",
+  "synthetic_corpus_note": "Trained strictly on generalized synthetic multi-client fixtures; zero customer PII included."
+}

@@ -1,0 +1,48 @@
+{
+  "template_id": "epan_v1",
+  "document_type": "PAN_CARD",
+  "card_type": "E_PAN",
+  "layout_version": "digital_epan_v1",
+  "recognition_keywords": {
+    "positive": ["e-pan", "electronic permanent account number", "e-permanent account number", "protean", "nsdl", "utiitsl"],
+    "negative": ["uidai", "aadhaar"]
+  },
+  "semantic_field_labels": [
+    "PAN_CARDHOLDER_NAME",
+    "PAN_FATHER_NAME",
+    "PAN_DOB",
+    "PAN_NUMBER"
+  ],
+  "relative_field_regions": {
+    "issuing_authority": [0.05, 0.05, 0.95, 0.25],
+    "PAN_NUMBER": [0.10, 0.28, 0.55, 0.42],
+    "PAN_CARDHOLDER_NAME": [0.08, 0.44, 0.62, 0.56],
+    "PAN_FATHER_NAME": [0.08, 0.56, 0.62, 0.68],
+    "PAN_DOB": [0.08, 0.68, 0.48, 0.78],
+    "photograph": [0.68, 0.42, 0.92, 0.76],
+    "signature": [0.46, 0.76, 0.70, 0.88],
+    "qr_code": [0.64, 0.16, 0.94, 0.42]
+  },
+  "field_extraction_rules": {
+    "PAN_CARDHOLDER_NAME": "Digital text/label match on Name or line below PAN summary",
+    "PAN_FATHER_NAME": "Digital text/label match on Father's Name",
+    "PAN_DOB": "Date of Birth / DOB; exclude Generation Date / Print Date / Allotment Date",
+    "PAN_NUMBER": "10-character alphanumeric PAN"
+  },
+  "validation_rules": {
+    "PAN_NUMBER": "^[A-Z]{5}[0-9]{4}[A-Z]$",
+    "PAN_DOB": "DD/MM/YYYY calendar date 1900..today; reject generation/download/print dates"
+  },
+  "confidence_thresholds": {
+    "min_ocr_confidence": 0.60,
+    "dob_retry_threshold": 0.75
+  },
+  "alternative_label_patterns": {
+    "PAN_CARDHOLDER_NAME": ["Name", "Cardholder Name", "Applicant Name"],
+    "PAN_FATHER_NAME": ["Father's Name", "Fathers Name", "Father Name"],
+    "PAN_DOB": ["Date of Birth", "DOB"],
+    "PAN_NUMBER": ["Permanent Account Number", "e-PAN", "PAN"]
+  },
+  "supported_languages": ["eng", "hin"]
+}
+
