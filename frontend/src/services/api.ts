@@ -25,7 +25,67 @@ import type {
   TemplateValidationReport,
 } from '../types/api';
 
-const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+declare global {
+  interface Window {
+    officeOcr?: {
+      appVersion?: string;
+      getDiagnostics?: () => Promise<Record<string, unknown>>;
+    };
+  }
+}
+
+const DEFAULT_API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '');
+let runtimeApiBase: string | null = null;
+let runtimeDeviceId: string | null = null;
+let runtimeDeviceToken: string | null = null;
+
+export function getApiBase(): string {
+  if (runtimeApiBase !== null) return runtimeApiBase;
+  try {
+    const fromDesktop = new URLSearchParams(window.location.search).get('apiBase');
+    if (fromDesktop && /^https?:\/\/127\.0\.0\.1:\d+$/.test(fromDesktop)) {
+      return fromDesktop.replace(/\/+$/, '');
+    }
+  } catch {
+    // Browser startup without a query string uses the Vite proxy/env base.
+  }
+  try {
+    const stored = window.localStorage.getItem('office_ocr_server_url');
+    if (stored && /^https?:\/\/127\.0\.0\.1:\d+$/.test(stored.trim())) {
+      return stored.trim().replace(/\/+$/, '');
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return DEFAULT_API_BASE;
+}
+
+export function setRuntimeServerConfig(url: string, deviceId?: string | null, deviceToken?: string | null) {
+  runtimeApiBase = url.trim().replace(/\/+$/, '');
+  if (deviceId !== undefined) runtimeDeviceId = deviceId;
+  if (deviceToken !== undefined) runtimeDeviceToken = deviceToken;
+  try {
+    if (runtimeApiBase) window.localStorage.setItem('office_ocr_server_url', runtimeApiBase);
+    else window.localStorage.removeItem('office_ocr_server_url');
+    if (deviceId) window.localStorage.setItem('office_ocr_device_id', deviceId);
+    if (deviceToken) window.localStorage.setItem('office_ocr_device_token', deviceToken);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getDeviceHeaders(): Record<string, string> {
+  const out: Record<string, string> = {};
+  try {
+    const did = runtimeDeviceId ?? window.localStorage.getItem('office_ocr_device_id');
+    const dtok = runtimeDeviceToken ?? window.localStorage.getItem('office_ocr_device_token');
+    if (did) out['X-Device-Id'] = did;
+    if (dtok) out['X-Device-Token'] = dtok;
+  } catch {
+    // ignore
+  }
+  return out;
+}
 
 function extractErrorMessage(payload: unknown, fallback: string): string {
   if (payload && typeof payload === 'object') {
@@ -46,10 +106,12 @@ async function requestJson<T>(
   token?: string,
 ): Promise<T> {
   const headers = new Headers(options.headers);
+  const devHeaders = getDeviceHeaders();
+  Object.entries(devHeaders).forEach(([k, v]) => headers.set(k, v));
   if (token) {
     headers.set('X-Session-Token', token);
   }
-  const response = await fetch(`${API_BASE}${path}`, {
+  const response = await fetch(`${getApiBase()}${path}`, {
     ...options,
     headers,
   });
@@ -147,8 +209,8 @@ export const apiClient = {
   ): Promise<{ blob: Blob; filename: string }> {
     const suffix = format === 'txt' ? '.txt' : '';
     const response = await fetch(
-      `${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/export${suffix}?draft=${draft ? 'true' : 'false'}`,
-      { headers: { 'X-Session-Token': token } },
+      `${getApiBase()}/api/sessions/${encodeURIComponent(sessionId)}/export${suffix}?draft=${draft ? 'true' : 'false'}`,
+      { headers: { ...getDeviceHeaders(), 'X-Session-Token': token } },
     );
     if (!response.ok) {
       let parsed: unknown = null;
@@ -243,9 +305,9 @@ export const apiClient = {
     scale = 1.6,
   ): Promise<RenderedPageImage> {
     const response = await fetch(
-      `${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/documents/${encodeURIComponent(documentId)}/pages/${encodeURIComponent(String(pageNumber))}/image?scale=${encodeURIComponent(String(scale))}`,
+      `${getApiBase()}/api/sessions/${encodeURIComponent(sessionId)}/documents/${encodeURIComponent(documentId)}/pages/${encodeURIComponent(String(pageNumber))}/image?scale=${encodeURIComponent(String(scale))}`,
       {
-        headers: { 'X-Session-Token': token },
+        headers: { ...getDeviceHeaders(), 'X-Session-Token': token },
       },
     );
     if (!response.ok) {
@@ -372,7 +434,8 @@ export const apiClient = {
       }
 
       const xhr = new XMLHttpRequest();
-      xhr.open('POST', `${API_BASE}/api/sessions/${encodeURIComponent(sessionId)}/documents`);
+      xhr.open('POST', `${getApiBase()}/api/sessions/${encodeURIComponent(sessionId)}/documents`);
+      Object.entries(getDeviceHeaders()).forEach(([k, v]) => xhr.setRequestHeader(k, v));
       xhr.setRequestHeader('X-Session-Token', token);
 
       xhr.upload.onprogress = (event) => {

@@ -54,6 +54,12 @@ public class ProcessingSession {
     private final Map<String, Integer> documentGuarantorOverrides = new LinkedHashMap<>();
     private final List<String> errors = new ArrayList<>();
 
+    public ProcessingSession() {
+        this.sessionId = null;
+        this.tokenHash = null;
+        this.createdAt = null;
+    }
+
     public ProcessingSession(String sessionId, String tokenHash, String createdAt) {
         this.sessionId = sessionId;
         this.tokenHash = tokenHash;

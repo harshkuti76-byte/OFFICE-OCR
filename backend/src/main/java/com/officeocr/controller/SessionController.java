@@ -255,44 +255,73 @@ public class SessionController {
             @RequestHeader(value = "X-Session-Token", required = false) String token
     ) {
         ProcessingSession s = sessionService.authorize(id, token);
-        var values = s.getFields().values();
-        long extractedCount = values.stream().filter(f -> "EXTRACTED".equals(f.getStatus())).count();
-        long calculatedCount = values.stream().filter(f -> "CALCULATED".equals(f.getStatus())).count();
-        long validatedCount = values.stream().filter(f -> f.isEnabled() && "VALIDATED".equals(f.getValidationStatus())).count();
-        long confirmedCount = values.stream().filter(f -> f.isEnabled() && ("CONFIRMED".equals(f.getValidationStatus()) || "CONFIRMED".equals(f.getStatus()) || "APPROVED".equals(f.getStatus()))).count();
-        long invalidCount = values.stream().filter(f -> f.isEnabled() && "INVALID".equals(f.getValidationStatus())).count();
-        long needsReviewCount = values.stream().filter(f -> f.isEnabled() && ("NEEDS_REVIEW".equals(f.getValidationStatus()) || "STALE".equals(f.getStatus()) || "REVIEW_REQUIRED".equals(f.getStatus()))).count();
-        long missingCount = values.stream().filter(f -> "MISSING".equals(f.getStatus()) || "MISSING_DATA".equals(f.getStatus())).count();
-        long ambiguousCount = values.stream().filter(f -> "AMBIGUOUS".equals(f.getStatus())).count();
-        long conflictCount = values.stream().filter(f -> "CONFLICT_PENDING".equals(f.getStatus())).count();
-        long generatedSummaryCount = values.stream()
+        var baseValues = s.getFields().values();
+        List<ExtractedField> allValues = new java.util.ArrayList<>(baseValues);
+        int activeGuarantors = 0;
+        for (int g = 1; g <= 3; g++) {
+            var gVals = s.getGuarantorFields(g).values();
+            boolean active = gVals.stream().anyMatch(f ->
+                    (f.getValue() != null && !f.getValue().isBlank())
+                    || !f.getCandidates().isEmpty()
+                    || "CONFLICT_PENDING".equals(f.getStatus())
+                    || "CONFIRMED".equals(f.getStatus())
+                    || "APPROVED".equals(f.getStatus())
+            );
+            if (active) {
+                activeGuarantors++;
+                allValues.addAll(gVals);
+            }
+        }
+        long extractedCount = allValues.stream().filter(f -> "EXTRACTED".equals(f.getStatus())).count();
+        long calculatedCount = allValues.stream().filter(f -> "CALCULATED".equals(f.getStatus())).count();
+        long validatedCount = allValues.stream().filter(f -> f.isEnabled() && "VALIDATED".equals(f.getValidationStatus())).count();
+        long confirmedCount = allValues.stream().filter(f -> f.isEnabled() && ("CONFIRMED".equals(f.getValidationStatus()) || "CONFIRMED".equals(f.getStatus()) || "APPROVED".equals(f.getStatus()))).count();
+        long invalidCount = allValues.stream().filter(f -> f.isEnabled() && ("INVALID".equals(f.getValidationStatus()) || "INVALID".equals(f.getStatus()))).count();
+        long needsReviewCount = allValues.stream().filter(f -> f.isEnabled() && ("NEEDS_REVIEW".equals(f.getValidationStatus()) || "STALE".equals(f.getStatus()) || "REVIEW_REQUIRED".equals(f.getStatus()))).count();
+        long missingCount = allValues.stream().filter(f -> "MISSING".equals(f.getStatus()) || "MISSING_DATA".equals(f.getStatus())).count();
+        long ambiguousCount = allValues.stream().filter(f -> "AMBIGUOUS".equals(f.getStatus())).count();
+        long conflictCount = allValues.stream().filter(f -> "CONFLICT_PENDING".equals(f.getStatus())).count();
+        long generatedSummaryCount = baseValues.stream()
                 .filter(f -> registryService.isSummaryField(f.getFieldCode())
                         && ("GENERATED".equals(f.getStatus())
                             || "GENERATED_SUMMARY".equals(f.getStatus())
                             || "CONFIRMED".equals(f.getStatus())
                             || "APPROVED".equals(f.getStatus())))
                 .count();
-        long summaryPendingReviewCount = values.stream()
+        long summaryPendingReviewCount = baseValues.stream()
                 .filter(f -> registryService.isSummaryField(f.getFieldCode())
                         && ("PENDING_REVIEW".equals(f.getEmployeeVerificationStatus())
                             || "CONFIRMATION_REQUIRED".equals(f.getEmployeeVerificationStatus())
                             || "REVIEW_REQUIRED".equals(f.getStatus())
                             || "STALE".equals(f.getStatus())))
                 .count();
-        long staleSummaryCount = values.stream()
+        long staleSummaryCount = baseValues.stream()
                 .filter(f -> registryService.isSummaryField(f.getFieldCode()) && "STALE".equals(f.getStatus()))
                 .count();
-        long deferredCount = values.stream().filter(f -> "DEFERRED_SUMMARY".equals(f.getStatus())).count();
-        long disabledCount = values.stream().filter(f -> "DISABLED".equals(f.getStatus())).count();
-        long failedCount = values.stream().filter(f -> "EXTRACTION_FAILED".equals(f.getStatus())).count();
-        long totalCandidates = values.stream().mapToLong(f -> f.getCandidates().size()).sum();
+        long deferredCount = allValues.stream().filter(f -> "DEFERRED_SUMMARY".equals(f.getStatus())).count();
+        long disabledCount = allValues.stream().filter(f -> "DISABLED".equals(f.getStatus())).count();
+        long failedCount = allValues.stream().filter(f -> "EXTRACTION_FAILED".equals(f.getStatus())).count();
+        long totalCandidates = allValues.stream().mapToLong(f -> f.getCandidates().size()).sum();
         long failedDocs = s.getDocuments().stream().filter(d -> "FAILED".equals(d.getStatus())).count();
+
+        boolean hasPendingReadinessIssues = !s.getConflicts().isEmpty()
+                || conflictCount > 0
+                || invalidCount > 0
+                || ambiguousCount > 0
+                || needsReviewCount > 0
+                || missingCount > 0
+                || allValues.stream().anyMatch(f -> f.isEnabled()
+                        && ("DEFAULT".equals(f.getStatus()) || "CONFIRMATION_REQUIRED".equals(f.getEmployeeVerificationStatus())));
+        String effectiveStatus = ("READY_FOR_EXPORT".equals(s.getStatus().name()) && hasPendingReadinessIssues)
+                ? "REVIEW_REQUIRED"
+                : s.getStatus().name();
 
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("session_id", id);
-        out.put("status", s.getStatus().name());
-        out.put("total_fields", registryService.getAllFields().size());
-        out.put("enabled_fields", registryService.getEnabledCount());
+        out.put("status", effectiveStatus);
+        out.put("total_fields", allValues.size());
+        out.put("enabled_fields", allValues.stream().filter(ExtractedField::isEnabled).count());
+        out.put("active_guarantors", activeGuarantors);
         out.put("disabled_fields", disabledCount);
         out.put("direct_extraction_fields", registryService.getDirectCount());
         out.put("calculated_fields", registryService.getCalculatedCount());
@@ -405,14 +434,28 @@ public class SessionController {
             @RequestBody FieldActionRequest body
     ) {
         ProcessingSession s = sessionService.authorize(id, token);
-        ExtractedField updated = conflictService.applyFieldAction(
-                s,
-                body.fieldCode(),
-                body.action(),
-                body.candidateId(),
-                body.manualValue(),
-                body.reason()
-        );
+        String code = body.fieldCode() == null ? "" : body.fieldCode().trim().toUpperCase(java.util.Locale.ROOT);
+        ExtractedField updated;
+        if (guarantorExtractionService != null && code.matches("^G[1-3][A-Z0-9]+'?'?$")) {
+            updated = guarantorExtractionService.applyGuarantorFieldAction(
+                    s,
+                    body.fieldCode(),
+                    body.action(),
+                    body.candidateId(),
+                    body.manualValue(),
+                    body.reason()
+            );
+        } else {
+            updated = conflictService.applyFieldAction(
+                    s,
+                    body.fieldCode(),
+                    body.action(),
+                    body.candidateId(),
+                    body.manualValue(),
+                    body.reason()
+            );
+        }
+        sessionService.save(s);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("session_id", id);
         out.put("status", s.getStatus().name());
@@ -556,6 +599,7 @@ public class SessionController {
                 body.editedText(),
                 body.reason()
         );
+        sessionService.save(s);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("session_id", id);
         out.put("status", s.getStatus().name());
@@ -727,6 +771,7 @@ public class SessionController {
         }
         s.getDocumentGuarantorOverrides().put(body.documentId(), body.guarantorNumber());
         s.getUnassignedGuarantorDocuments().remove(body.documentId());
+        sessionService.save(s);
         return Map.of(
                 "session_id", id,
                 "document_id", body.documentId(),
@@ -748,6 +793,7 @@ public class SessionController {
         ExtractedField updated = guarantorExtractionService.applyGuarantorFieldAction(
                 s, body.fieldCode(), body.action(), body.candidateId(), body.manualValue(), body.reason()
         );
+        sessionService.save(s);
         return Map.of(
                 "session_id", id,
                 "field", updated

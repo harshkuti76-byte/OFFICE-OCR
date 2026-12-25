@@ -157,7 +157,9 @@ public class FieldValidationService {
                 warnings.add("Registration/Incorporation date cannot be in the future: " + val);
                 return new ValidationOutcome("INVALID", val, warnings);
             }
-            return new ValidationOutcome("VALID", parsed.format("PCRIFDATE'".equals(code) ? DateTimeFormatter.ofPattern("dd/MM/yyyy") : OUTPUT_DATE_FMT), warnings);
+            DateTimeFormatter bureauDateFormat = ("PCRIFDATE'".equals(code) || "PCIBILDATE'".equals(code))
+                    ? DateTimeFormatter.ofPattern("dd/MM/yyyy") : OUTPUT_DATE_FMT;
+            return new ValidationOutcome("VALID", parsed.format(bureauDateFormat), warnings);
         }
 
         if ("FCCIBIL'".equals(code)) {

@@ -47,7 +47,9 @@ export function useProcessingSession() {
   const initializedRef = useRef(false);
   const activeJobRef = useRef(false);
 
-  const bootstrap = useCallback(async () => {
+const SESSION_STORAGE_KEY = 'office_ocr_active_session_v1';
+
+  const bootstrap = useCallback(async (forceNew = false) => {
     setInitializing(true);
     setFeedback(null);
     setProcessing(false);
@@ -55,20 +57,51 @@ export function useProcessingSession() {
     setProcessingStage('idle');
     activeJobRef.current = false;
     try {
-      const [healthRes, fieldsRes, validationRes, sessionRes] = await Promise.all([
+      const [healthRes, fieldsRes, validationRes] = await Promise.all([
         apiClient.getHealth(),
         apiClient.getTemplateFields(),
         apiClient.getTemplateValidation(),
-        apiClient.createSession(),
       ]);
       setHealth(healthRes);
       setFields(fieldsRes.fields);
       setValidation(validationRes);
-      setSession(sessionRes);
-      setDocuments(sessionRes.uploaded_documents);
+
+      let activeSession: SessionCreateResponse | null = null;
+      if (!forceNew) {
+        try {
+          const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+          if (raw) {
+            const saved = JSON.parse(raw) as { session_id: string; access_token: string };
+            if (saved?.session_id && saved?.access_token) {
+              const restored = await apiClient.getSession(saved.session_id, saved.access_token);
+              const docsRes = await apiClient.getDocuments(saved.session_id, saved.access_token);
+              activeSession = {
+                ...restored,
+                session_id: saved.session_id,
+                access_token: saved.access_token,
+                uploaded_documents: docsRes.documents ?? [],
+              };
+            }
+          }
+        } catch {
+          window.localStorage.removeItem(SESSION_STORAGE_KEY);
+        }
+      } else {
+        window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      }
+
+      if (!activeSession) {
+        activeSession = await apiClient.createSession();
+        window.localStorage.setItem(
+          SESSION_STORAGE_KEY,
+          JSON.stringify({ session_id: activeSession.session_id, access_token: activeSession.access_token }),
+        );
+      }
+      setSession(activeSession);
+      setDocuments(activeSession.uploaded_documents ?? []);
       const [sessionFieldsRes, summaryRes] = await Promise.all([
-        apiClient.getSessionFields(sessionRes.session_id, sessionRes.access_token),
-        apiClient.getExtractionSummary(sessionRes.session_id, sessionRes.access_token),
+        apiClient.getSessionFields(activeSession.session_id, activeSession.access_token),
+        apiClient.getExtractionSummary(activeSession.session_id, activeSession.access_token),
       ]);
       setExtractedFields(sessionFieldsRes.fields);
       setExtractionSummary(summaryRes);
@@ -465,6 +498,22 @@ export function useProcessingSession() {
     [session],
   );
 
+  const refreshSession = useCallback(async () => {
+    if (!session) return;
+    try {
+      const [sessionFieldsRes, summaryRes, docsRes] = await Promise.all([
+        apiClient.getSessionFields(session.session_id, session.access_token),
+        apiClient.getExtractionSummary(session.session_id, session.access_token),
+        apiClient.getDocuments(session.session_id, session.access_token),
+      ]);
+      setExtractedFields(sessionFieldsRes.fields);
+      setExtractionSummary(summaryRes);
+      setDocuments(docsRes.documents ?? []);
+    } catch {
+      // ignore transient refresh failure
+    }
+  }, [session]);
+
   return {
     health,
     session,
@@ -481,6 +530,7 @@ export function useProcessingSession() {
     processingStage,
     feedback,
     clearFeedback: () => setFeedback(null),
+    refreshSession,
     uploadFiles,
     removeDocument,
     clearAllDocuments,

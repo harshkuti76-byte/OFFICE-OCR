@@ -340,6 +340,50 @@ public class GuarantorExtractionService {
                 cibilFacts, cibilSourceDoc, "CIBIL");
         populateCreditBrief(fields.get(prefix + "CRIFBRIEF'"), fields.get(prefix + "CRIF'"), fields.get(prefix + "CRIFDATE'"),
                 crifFacts, crifSourceDoc, "CRIF");
+        // Factual guarantor background from verified facts only (never invent financial strength/experience)
+        populateGuarantorBackground(fields, prefix);
+        syncGuarantorConflicts(session, fields);
+    }
+
+    private void populateGuarantorBackground(Map<String, ExtractedField> fields, String prefix) {
+        ExtractedField bgField = fields.get(prefix + "BACKGROUND'");
+        if (bgField == null || isEmployeeProtected(bgField)) return;
+        if (bgField.getValue() != null && !bgField.getValue().isBlank() && "EXTRACTED".equals(bgField.getStatus())) {
+            return;
+        }
+        String name = fields.get(prefix + "NAME'") != null ? fields.get(prefix + "NAME'").getValue() : null;
+        String dobStr = fields.get(prefix + "DOB'") != null ? fields.get(prefix + "DOB'").getValue() : null;
+        String addr = fields.get(prefix + "ADD'") != null ? fields.get(prefix + "ADD'").getValue() : null;
+        ExtractedField qualF = fields.get(prefix + "QUALIFICATION'");
+        String qual = qualF != null ? qualF.getValue() : null;
+        if (name == null || name.isBlank()) return;
+
+        List<String> lines = new ArrayList<>();
+        StringBuilder p1 = new StringBuilder("• ").append(name.trim());
+        if (dobStr != null && !dobStr.isBlank()) {
+            LocalDate dob = normalizationService.parseUnambiguousDate(dobStr);
+            if (dob != null) {
+                int yrs = java.time.Period.between(dob, LocalDate.now(com.officeocr.validation.FieldValidationService.INDIA_ZONE)).getYears();
+                if (yrs >= 18 && yrs <= 110) {
+                    p1.append(", aged ").append(yrs).append(" years,");
+                }
+            }
+        }
+        p1.append(" is a guarantor to the credit facility.");
+        lines.add(p1.toString());
+        if (addr != null && !addr.isBlank()) {
+            lines.add("• Residing at " + addr.trim() + ".");
+        }
+        if (qual != null && !qual.isBlank()) {
+            lines.add("• Recorded educational qualification is " + qual.trim() + ".");
+        }
+        bgField.setValue(String.join("\n\n", lines));
+        bgField.setStatus("GENERATED");
+        bgField.setValidationStatus("NEEDS_REVIEW");
+        bgField.setConfidenceScore(0.80);
+        bgField.setSourceDocument("Verified Guarantor Facts");
+        bgField.setEmployeeVerificationStatus("PENDING_REVIEW");
+        bgField.setValidationReason("Generated from verified guarantor facts; review before export");
     }
 
     public ExtractedField applyGuarantorFieldAction(
@@ -418,6 +462,9 @@ public class GuarantorExtractionService {
         }
         if ("CONFIRMED".equals(ef.getStatus())) {
             session.getConflicts().removeIf(c -> fieldCode.equals(c.fieldCode()));
+        }
+        if (fieldCode.endsWith("NAME'") || fieldCode.endsWith("DOB'") || fieldCode.endsWith("ADD'") || fieldCode.endsWith("QUALIFICATION'")) {
+            populateGuarantorBackground(session.getGuarantorFields(gNum), "G" + gNum);
         }
         return ef;
     }

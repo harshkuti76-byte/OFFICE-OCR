@@ -13,33 +13,17 @@ import type {
   SummaryEvidenceDto,
   SummaryEvidenceResponse,
 } from '../types/api';
-
-const SUMMARY_FIELD_CODES = new Set([
-  "FCBRIEF'",
-  "FCRIFBRIEF'",
-  "FBACKGROUND'",
-  "PROPBACKGROUND'",
-  "PCIBILBRIEF'",
-  "PCRIFBRIEF'",
-]);
-
-type FilterMode =
-  | 'all'
-  | 'EXTRACTED'
-  | 'CALCULATED'
-  | 'GENERATED'
-  | 'VALIDATED'
-  | 'PENDING_REVIEW'
-  | 'CONFIRMED'
-  | 'STALE'
-  | 'MISSING'
-  | 'AMBIGUOUS'
-  | 'CONFLICT_PENDING'
-  | 'INVALID'
-  | 'DISABLED';
+import {
+  SUMMARY_FIELD_CODES,
+  computeUnifiedDashboardStats,
+  formatDurationMs,
+  matchesFieldFilter,
+  matchesFieldSearch,
+  type FilterMode,
+} from '../utils/fieldFiltering';
 
 const FILTERS: Array<{ id: FilterMode; label: string }> = [
-  { id: 'all', label: 'All (56)' },
+  { id: 'all', label: 'All' },
   { id: 'EXTRACTED', label: 'Extracted' },
   { id: 'CALCULATED', label: 'Calculated' },
   { id: 'GENERATED', label: 'Generated Summary' },
@@ -51,7 +35,7 @@ const FILTERS: Array<{ id: FilterMode; label: string }> = [
   { id: 'AMBIGUOUS', label: 'Ambiguous' },
   { id: 'CONFLICT_PENDING', label: 'Conflicts' },
   { id: 'INVALID', label: 'Invalid' },
-  { id: 'DISABLED', label: 'Disabled (23)' },
+  { id: 'DISABLED', label: 'Disabled' },
 ];
 
 function summaryRowClass(fieldCode: string): string {
@@ -87,36 +71,7 @@ function summaryModalCardClass(fieldCode: string): string {
 }
 
 function matchesFilter(f: JavaExtractedField, mode: FilterMode): boolean {
-  switch (mode) {
-    case 'all':
-      return true;
-    case 'GENERATED':
-      return (
-        f.status === 'GENERATED' ||
-        f.status === 'GENERATED_SUMMARY' ||
-        (SUMMARY_FIELD_CODES.has(f.fieldCode) && Boolean(f.value) && f.status !== 'DEFERRED_SUMMARY')
-      );
-    case 'PENDING_REVIEW':
-      return (
-        f.enabled &&
-        (f.employeeVerificationStatus === 'PENDING_REVIEW' ||
-          f.employeeVerificationStatus === 'CONFIRMATION_REQUIRED' ||
-          f.status === 'REVIEW_REQUIRED' ||
-          f.status === 'STALE')
-      );
-    case 'STALE':
-      return f.status === 'STALE';
-    case 'VALIDATED':
-      return f.validationStatus === 'VALIDATED';
-    case 'CONFIRMED':
-      return f.validationStatus === 'CONFIRMED' || f.status === 'CONFIRMED' || f.status === 'APPROVED';
-    case 'MISSING':
-      return f.status === 'MISSING' || f.status === 'MISSING_DATA';
-    case 'INVALID':
-      return f.validationStatus === 'INVALID' || f.status === 'INVALID';
-    default:
-      return f.status === mode;
-  }
+  return matchesFieldFilter(f, mode);
 }
 
 function statusBadgeClass(status: FieldStatus): string {
@@ -153,6 +108,11 @@ function statusBadgeClass(status: FieldStatus): string {
 
 interface FieldExtractionPreviewProps {
   fields: JavaExtractedField[];
+  unifiedFields?: JavaExtractedField[];
+  filterMode?: FilterMode;
+  onFilterModeChange?: (mode: FilterMode) => void;
+  search?: string;
+  onSearchChange?: (q: string) => void;
   documents?: DocumentMetadata[];
   summary: ExtractionSummaryResponse | null;
   onInspectEvidence: (fieldCode: string) => Promise<FieldEvidenceResponse | null>;
@@ -178,6 +138,11 @@ interface FieldExtractionPreviewProps {
 
 export function FieldExtractionPreview({
   fields,
+  unifiedFields,
+  filterMode: controlledFilterMode,
+  onFilterModeChange,
+  search: controlledSearch,
+  onSearchChange,
   documents = [],
   summary,
   onInspectEvidence,
@@ -189,8 +154,13 @@ export function FieldExtractionPreview({
   onGenerateAllSummaries,
   onApplySummaryAction,
 }: FieldExtractionPreviewProps) {
-  const [filterMode, setFilterMode] = useState<FilterMode>('all');
-  const [search, setSearch] = useState('');
+  const [localFilterMode, setLocalFilterMode] = useState<FilterMode>('all');
+  const [localSearch, setLocalSearch] = useState('');
+  const filterMode = controlledFilterMode ?? localFilterMode;
+  const setFilterMode = onFilterModeChange ?? setLocalFilterMode;
+  const search = controlledSearch ?? localSearch;
+  const setSearch = onSearchChange ?? setLocalSearch;
+  const allScopeFields = unifiedFields && unifiedFields.length > 0 ? unifiedFields : fields;
   const [expandedRows, setExpandedRows] = useState<Record<string, boolean>>({});
   const [modalField, setModalField] = useState<JavaExtractedField | null>(null);
   const [modalCandidates, setModalCandidates] = useState<JavaFieldCandidate[]>([]);
@@ -227,20 +197,51 @@ export function FieldExtractionPreview({
   }, []);
 
   const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return fields.filter((f) => {
-      if (!matchesFilter(f, filterMode)) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        f.fieldCode.toLowerCase().includes(q) ||
-        f.description.toLowerCase().includes(q) ||
-        (f.value ?? '').toLowerCase().includes(q) ||
-        (f.sourceDocument ?? '').toLowerCase().includes(q)
-      );
-    });
+    return fields.filter((f) => matchesFilter(f, filterMode) && matchesFieldSearch(f, search));
   }, [fields, filterMode, search]);
+
+  const unifiedFilteredCount = useMemo(() => {
+    return allScopeFields.filter((f) => matchesFilter(f, filterMode) && matchesFieldSearch(f, search)).length;
+  }, [allScopeFields, filterMode, search]);
+
+  const dashboardStats = useMemo(
+    () => computeUnifiedDashboardStats(fields, allScopeFields),
+    [fields, allScopeFields],
+  );
+
+  const effectiveReadinessStatus = useMemo(() => {
+    const raw = summary?.status ?? 'UPLOADED';
+    if (raw === 'READY_FOR_EXPORT' && dashboardStats.hasPendingReadinessIssues) {
+      return 'REVIEW_REQUIRED';
+    }
+    return raw;
+  }, [summary?.status, dashboardStats.hasPendingReadinessIssues]);
+
+  const filterCounts = useMemo(() => {
+    const counts: Record<FilterMode, number> = {
+      all: allScopeFields.length,
+      EXTRACTED: 0,
+      CALCULATED: 0,
+      GENERATED: 0,
+      VALIDATED: 0,
+      PENDING_REVIEW: 0,
+      CONFIRMED: 0,
+      STALE: 0,
+      MISSING: 0,
+      AMBIGUOUS: 0,
+      CONFLICT_PENDING: 0,
+      INVALID: 0,
+      DISABLED: 0,
+    };
+    for (const f of allScopeFields) {
+      for (const flt of FILTERS) {
+        if (flt.id !== 'all' && matchesFilter(f, flt.id)) {
+          counts[flt.id] += 1;
+        }
+      }
+    }
+    return counts;
+  }, [allScopeFields]);
 
   const loadEvidencePreviewImage = async (
     cands: JavaFieldCandidate[],
@@ -471,15 +472,17 @@ export function FieldExtractionPreview({
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-slate-900">
-              Extracted Data Preview (56-Field Registry)
+              Extracted Data Preview
             </h2>
             <p className="text-sm text-slate-600">
-              Total: <strong>{summary?.total_fields ?? fields.length}</strong> · Enabled:{' '}
-              <strong>{summary?.enabled_fields ?? 33}</strong> (Direct:{' '}
-              <strong>{summary?.direct_extraction_fields ?? 26}</strong>, Calculated:{' '}
-              <strong>{summary?.calculated_fields ?? 1}</strong>, Summaries:{' '}
-              <strong>{summary?.generated_summary_fields ?? 0}/{summary?.summary_fields_total ?? 6}</strong>) · Disabled:{' '}
-              <strong>{summary?.disabled_fields ?? 23}</strong>
+              Base fields: <strong>{dashboardStats.baseCount}</strong> · Guarantor fields:{' '}
+              <strong>{dashboardStats.guarantorCount}</strong> · Total fields:{' '}
+              <strong>{dashboardStats.total}</strong> · Enabled:{' '}
+              <strong>{dashboardStats.enabled}</strong> (Direct:{' '}
+              <strong>{dashboardStats.direct}</strong>, Calculated:{' '}
+              <strong>{dashboardStats.calculatedTotal}</strong>, Summaries:{' '}
+              <strong>{dashboardStats.summariesGenerated}/{dashboardStats.summariesTotal}</strong>) · Disabled:{' '}
+              <strong>{dashboardStats.disabled}</strong>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -493,99 +496,111 @@ export function FieldExtractionPreview({
                 {generatingAll ? 'Generating...' : 'Regenerate All Summaries'}
               </button>
             )}
-            <span className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">
-              Status: {summary?.status ?? 'UPLOADED'}
+            <span
+              className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                effectiveReadinessStatus === 'READY_FOR_EXPORT'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                  : effectiveReadinessStatus === 'REVIEW_REQUIRED'
+                    ? 'border-amber-200 bg-amber-50 text-amber-800'
+                    : 'border-blue-200 bg-blue-50 text-blue-800'
+              }`}
+            >
+              Status: {effectiveReadinessStatus}
             </span>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2 text-xs">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-11 gap-2 text-xs">
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-slate-500 block">Total</span>
-            <strong className="text-slate-900 text-sm">{summary?.total_fields ?? 56}</strong>
+            <strong className="text-slate-900 text-sm">{dashboardStats.total}</strong>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-slate-500 block">Enabled</span>
-            <strong className="text-blue-800 text-sm">{summary?.enabled_fields ?? 33}</strong>
+            <strong className="text-blue-800 text-sm">{dashboardStats.enabled}</strong>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-slate-500 block">Disabled</span>
-            <strong className="text-slate-600 text-sm">{summary?.disabled_fields ?? 23}</strong>
+            <strong className="text-slate-600 text-sm">{dashboardStats.disabled}</strong>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-slate-500 block">Direct</span>
-            <strong className="text-slate-900 text-sm">{summary?.direct_extraction_fields ?? 26}</strong>
+            <strong className="text-slate-900 text-sm">{dashboardStats.direct}</strong>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-slate-500 block">Calculated</span>
-            <strong className="text-blue-700 text-sm">{summary?.calculated_fields_populated ?? 0}/{summary?.calculated_fields ?? 1}</strong>
+            <strong className="text-blue-700 text-sm">{dashboardStats.calculatedPopulated}/{dashboardStats.calculatedTotal}</strong>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-slate-500 block">Summaries</span>
             <strong className="text-indigo-700 text-sm">
-              {summary?.generated_summary_fields ?? 0}/{summary?.summary_fields_total ?? 6}
+              {dashboardStats.summariesGenerated}/{dashboardStats.summariesTotal}
             </strong>
           </div>
           <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
             <span className="text-emerald-700 block">Extracted</span>
-            <strong className="text-emerald-800 text-sm">{summary?.extracted_fields ?? 0}</strong>
+            <strong className="text-emerald-800 text-sm">{dashboardStats.extracted}</strong>
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-slate-500 block">Missing</span>
-            <strong className="text-slate-700 text-sm">{summary?.missing_fields ?? 0}</strong>
+            <strong className="text-slate-700 text-sm">{dashboardStats.missing}</strong>
           </div>
           <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
             <span className="text-amber-700 block">Ambiguous</span>
-            <strong className="text-amber-800 text-sm">
-              {(summary?.ambiguous_fields ?? 0) + (summary?.conflict_pending_fields ?? 0)}
-            </strong>
+            <strong className="text-amber-800 text-sm">{dashboardStats.ambiguous}</strong>
+          </div>
+          <div className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2">
+            <span className="text-amber-800 block">Conflicts</span>
+            <strong className="text-amber-900 text-sm">{dashboardStats.conflicts}</strong>
           </div>
           <div className="rounded-lg border border-red-200 bg-red-50/70 px-3 py-2">
             <span className="text-red-700 block">Invalid</span>
-            <strong className="text-red-800 text-sm">{summary?.invalid_fields ?? 0}</strong>
+            <strong className="text-red-800 text-sm">{dashboardStats.invalid}</strong>
           </div>
         </div>
-        {summary && (
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 border-t border-slate-100 pt-2">
-            <span>
-              Validated: <strong className="text-emerald-700">{summary.validated_fields ?? 0}</strong>
-            </span>
-            <span>
-              Confirmed: <strong className="text-blue-700">{summary.confirmed_fields ?? 0}</strong>
-            </span>
-            <span>
-              Needs Review: <strong className="text-amber-700">{summary.needs_review_fields ?? 0}</strong>
-            </span>
-            <span>
-              Corrections Logged: <strong>{summary.corrections_count ?? 0}</strong>
-            </span>
-            {summary.ocr_duration_ms != null && (
+        <div className="flex flex-wrap items-center gap-4 text-xs text-slate-600 border-t border-slate-100 pt-2">
+          <span>
+            Validated: <strong className="text-emerald-700">{dashboardStats.validated}</strong>
+          </span>
+          <span>
+            Confirmed: <strong className="text-blue-700">{dashboardStats.confirmed}</strong>
+          </span>
+          <span>
+            Needs Review: <strong className="text-amber-700">{dashboardStats.needsReview}</strong>
+          </span>
+          {summary && (
+            <>
               <span>
-                OCR Time: <strong>{summary.ocr_duration_ms} ms</strong>
+                Corrections Logged: <strong>{summary.corrections_count ?? 0}</strong>
               </span>
-            )}
-            {summary.validation_duration_ms != null && (
-              <span>
-                Validation Time: <strong>{summary.validation_duration_ms} ms</strong>
-              </span>
-            )}
-            {summary.summary_generation_duration_ms != null && (
-              <span>
-                Summary Time: <strong>{summary.summary_generation_duration_ms} ms</strong>
-              </span>
-            )}
-            {summary.firm_identity_verified != null && (
-              <span>
-                Firm ID: <strong>{summary.firm_identity_verified ? 'Verified' : 'Unverified'}</strong>
-              </span>
-            )}
-            {summary.proprietor_identity_verified != null && (
-              <span>
-                Proprietor ID: <strong>{summary.proprietor_identity_verified ? 'Verified' : 'Unverified'}</strong>
-              </span>
-            )}
-          </div>
-        )}
+              {summary.ocr_duration_ms != null && (
+                <span title={`${summary.ocr_duration_ms} ms`}>
+                  OCR Time: <strong>{formatDurationMs(summary.ocr_duration_ms)}</strong>
+                </span>
+              )}
+              {summary.validation_duration_ms != null && (
+                <span title={`${summary.validation_duration_ms} ms`}>
+                  Validation Time: <strong>{formatDurationMs(summary.validation_duration_ms)}</strong>
+                </span>
+              )}
+              {summary.summary_generation_duration_ms != null && (
+                <span title={`${summary.summary_generation_duration_ms} ms`}>
+                  Summary Time: <strong>{formatDurationMs(summary.summary_generation_duration_ms)}</strong>
+                </span>
+              )}
+              {summary.firm_identity_verified != null && (
+                <span>
+                  Firm ID: <strong>{summary.firm_identity_verified ? 'Verified' : 'Unverified'}</strong>
+                </span>
+              )}
+              {summary.proprietor_identity_verified != null && (
+                <span>
+                  Proprietor ID: <strong>{summary.proprietor_identity_verified ? 'Verified' : 'Unverified'}</strong>
+                </span>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
@@ -602,7 +617,7 @@ export function FieldExtractionPreview({
                     : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
                 }`}
               >
-                {flt.label}
+                {flt.label} ({filterCounts[flt.id]})
               </button>
             ))}
           </div>
@@ -615,7 +630,7 @@ export function FieldExtractionPreview({
               className="w-full sm:w-96 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-blue-600 focus:outline-none"
             />
             <span className="text-xs text-slate-500">
-              Showing {filtered.length} of {fields.length} fields
+              Showing {unifiedFilteredCount} of {allScopeFields.length} fields (Base: {filtered.length}/{fields.length})
             </span>
           </div>
         </div>

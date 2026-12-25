@@ -21,6 +21,10 @@ public class UploadedDocument {
     private String sanitizedPreview;
     private java.util.List<String> warnings = new java.util.ArrayList<>();
 
+    public UploadedDocument() {
+        this(null, null, null, null, null, 0L, null, null);
+    }
+
     public UploadedDocument(
             String documentId,
             String sessionId,

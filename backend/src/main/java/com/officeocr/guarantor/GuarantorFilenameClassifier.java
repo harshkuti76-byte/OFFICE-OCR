@@ -100,8 +100,8 @@ public class GuarantorFilenameClassifier {
         if (upperText.contains("TRANSUNION CIBIL") || upperText.contains("CIBIL")) return "PERSONAL_CIBIL";
         if (upperText.contains("CRIF HIGH MARK") || upperText.contains("CRIF") || upperText.contains("CIRIF")) return "PERSONAL_CRIF";
         boolean hasPan = upperText.contains("PAN CARD") || upperText.contains("PANCARD")
-                || Pattern.compile("(?<![A-Z])PAN(?![A-Z])").matcher(upperText).find();
-        boolean hasAadhaar = upperText.contains("AADHAAR") || upperText.contains("AADHAR") || upperText.contains("ADHAR") || upperText.contains("ADDHAR");
+                || Pattern.compile("(?<![A-Z])PAN(?:(?![A-Z])|(?=AA?D+H[AE]+R))").matcher(upperText).find();
+        boolean hasAadhaar = Pattern.compile("AA?D+H[AE]+R").matcher(upperText).find();
         if (hasPan && hasAadhaar) return "COMBINED_PAN_AADHAAR";
         if (hasPan) return "PAN_CARD";
         if (hasAadhaar) return "AADHAAR_CARD";

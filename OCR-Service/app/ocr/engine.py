@@ -23,9 +23,11 @@ class InternalOCREngine:
 
     def __init__(
         self,
-        tesseract_cmd: str = r"C:\Program Files\Tesseract-OCR\tesseract.exe",
+        tesseract_cmd: str | None = None,
     ) -> None:
-        self.tesseract_cmd = tesseract_cmd
+        self.tesseract_cmd = tesseract_cmd or os.environ.get(
+            "TESSERACT_CMD", r"C:\Program Files\Tesseract-OCR\tesseract.exe"
+        )
         self._paddle: Any = None
         self._paddle_checked = False
         os.environ.setdefault("FLAGS_use_mkldnn", "0")
@@ -101,16 +103,23 @@ class InternalOCREngine:
                         texts = page_res.get("rec_texts", []) if hasattr(page_res, "get") else []
                         scores = page_res.get("rec_scores", []) if hasattr(page_res, "get") else []
                         boxes = page_res.get("rec_boxes", []) if hasattr(page_res, "get") else []
+                        items: list[tuple[float, float, str, float | None, list[float] | None]] = []
                         for idx, t in enumerate(texts):
                             s = str(t).strip()
                             if not s:
                                 continue
-                            lines.append(s)
                             sc = float(scores[idx]) if idx < len(scores) else None
+                            b = [float(v) for v in boxes[idx][:4]] if (idx < len(boxes) and len(boxes[idx]) >= 4) else None
+                            y_key = b[1] if b else float(idx * 20)
+                            x_key = b[0] if b else 0.0
+                            items.append((y_key, x_key, s, sc, b))
+                        # Enforce strict top-to-bottom, left-to-right reading order so labels always precede their values
+                        items.sort(key=lambda it: (round(it[0] / 16.0), it[1]))
+                        for _, _, s, sc, b in items:
+                            lines.append(s)
                             if sc is not None:
                                 confs.append(sc)
-                            if idx < len(boxes) and len(boxes[idx]) >= 4:
-                                b = [float(v) for v in boxes[idx][:4]]
+                            if b is not None:
                                 tokens.append(OcrTokenBox(text=s, bbox=b, confidence=sc))
                     mean_conf = sum(confs) / len(confs) if confs else None
                     return "\n".join(lines), mean_conf, "paddleocr", None, tokens, (w, h)

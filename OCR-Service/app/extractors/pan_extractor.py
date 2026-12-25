@@ -19,6 +19,11 @@ _PAN_NOISE = (
     "permanent", "parmanent", "account", "acount", "number card", "signature", "father", "eather", "date of birth", "dob",
     "proprietor", "cold storage", "industries", "enterprises", "traders",
     "private limited", "pvt ltd", "llp", "india", "e-pan", "protean", "nsdl", "utiitsl",
+    "passport", "driver's license", "drivers license", "driving licence", "license", "licence",
+    "voter id", "voter", "ration card", "ration", "universal id", "universal", "uid",
+    "aadhaar", "aadhar", "aadher", "occupation", "identification", "number", "card",
+    "report reference", "control number", "section", "legend", "glossary", "description", "code", "status",
+    "camscanner", "scanned with", "satyameva", "jayate",
 )
 _EXCLUDED_PAN_DATES = ("issue", "print", "valid", "incorporation", "download", "generation", "allotment")
 _FIELD_MODEL = PanAadhaarTokenFieldModel.load()
@@ -34,6 +39,8 @@ def _is_label_noise(val: str) -> bool:
 
 
 def _is_person_name_line(line: str) -> bool:
+    if any(ch in line for ch in ("(", ")", "[", "]", ":", "/", "@", "#")):
+        return False
     s = re.sub(r"[^A-Za-z\s.]", "", line).strip()
     if not s or len(s) < 5 or len(s) > 65:
         return False
@@ -45,6 +52,9 @@ def _is_person_name_line(line: str) -> bool:
     if re.search(r"\d", line):
         return False
     words = s.split()
+    # Reject all-lowercase OCR garble (e.g. English OCR misreading Hindi "सत्यमेव जयते" / "भारत सरकार" as "muira orad")
+    if s == s.lower():
+        return False
     # Reject garbled mixed-case Hindi-as-English OCR tokens (e.g. "SHrec", "STecofa", "daNb", "ceiName")
     if any(re.search(r"[A-Z]{2,}[a-z]|[a-z][A-Z]", w) for w in words):
         return False
@@ -153,10 +163,14 @@ class PanExtractor(BaseExtractor):
             end_idx = len(lines)
             for idx, ln in enumerate(lines):
                 low = ln.lower()
-                if any(h in low for h in ("income tax", "incometax", "ncome tax", "govt", "govtofindia")):
-                    start_idx = idx + 1
                 if pan_idx == -1 and PAN_RE.search(ln.upper()):
                     pan_idx = idx
+                # Only advance start_idx on top-of-card headers before the PAN number / name block
+                # (on two-column old PAN scans, "GOVT. OF INDIA" from the right column can appear after the PAN number)
+                if pan_idx == -1 and (start_idx == 0 or idx <= start_idx + 1) and any(
+                    h in low for h in ("income tax", "incometax", "ncome tax", "govt", "govtofindia")
+                ):
+                    start_idx = idx + 1
             # 2a. Modern PAN layout (pan_new / epan): cardholder name sits AFTER the PAN number and BEFORE Father's Name / DOB
             if not prop_name and pan_idx != -1:
                 for ln in lines[pan_idx + 1:]:
@@ -181,6 +195,10 @@ class PanExtractor(BaseExtractor):
                     break
                 if _is_person_name_line(ln):
                     name_lines.append(ln)
+            # On Indian PAN cards, cardholder & father names are printed in ALL CAPS; filter out stray lowercase/mixed OCR noise when >= 2 ALL-CAPS lines exist
+            upper_name_lines = [ln for ln in name_lines if ln == ln.upper()]
+            if len(upper_name_lines) >= 2:
+                name_lines = upper_name_lines
             if not name_lines:
                 for ln in lines[start_idx:]:
                     if DATE_RE.search(ln):

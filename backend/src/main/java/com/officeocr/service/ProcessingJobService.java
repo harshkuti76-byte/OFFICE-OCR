@@ -64,6 +64,12 @@ public class ProcessingJobService {
     private final HtmlDocumentExtractor htmlDocumentExtractor;
     private final GuarantorFilenameClassifier guarantorFilenameClassifier;
     private final GuarantorExtractionService guarantorExtractionService;
+    private com.officeocr.summary.CreditReportFactsProjectionService factsProjectionService;
+
+    @Autowired(required = false)
+    public void setFactsProjectionService(com.officeocr.summary.CreditReportFactsProjectionService factsProjectionService) {
+        this.factsProjectionService = factsProjectionService;
+    }
 
     @Autowired
     public ProcessingJobService(
@@ -313,6 +319,9 @@ public class ProcessingJobService {
             if (!firmDocs.isEmpty()) {
                 fieldMappingService.mapResults(session, result);
                 candidateMergeService.mergeAndDetectConflicts(session);
+                if (factsProjectionService != null) {
+                    factsProjectionService.projectDirectFieldsFromFacts(session);
+                }
                 session.setProgressStage("generating_summaries");
                 session.setProgressPercent(90);
                 if (summaryGenerationService != null) {
@@ -320,6 +329,9 @@ public class ProcessingJobService {
                 } else {
                     creditSummaryService.populateCreditSummaries(session);
                     backgroundSummaryService.populateBackgroundSummaries(session);
+                }
+                if (factsProjectionService != null) {
+                    factsProjectionService.enforceSummaryConsistency(session);
                 }
             }
             if (guarantorExtractionService != null) {
@@ -329,12 +341,34 @@ public class ProcessingJobService {
             }
 
             session.setProgressPercent(100);
+            List<com.officeocr.entity.ExtractedField> allActiveFields = new ArrayList<>(session.getFields().values());
+            for (int g = 1; g <= 3; g++) {
+                var gVals = session.getGuarantorFields(g).values();
+                boolean gActive = gVals.stream().anyMatch(f ->
+                        (f.getValue() != null && !f.getValue().isBlank())
+                        || !f.getCandidates().isEmpty()
+                        || "CONFLICT_PENDING".equals(f.getStatus())
+                        || "CONFIRMED".equals(f.getStatus())
+                        || "APPROVED".equals(f.getStatus())
+                );
+                if (gActive) {
+                    allActiveFields.addAll(gVals);
+                }
+            }
             boolean hasReviewIssues = !session.getConflicts().isEmpty()
-                    || session.getFields().values().stream().anyMatch(f ->
+                    || allActiveFields.stream().anyMatch(f ->
                             f.isEnabled() && (
                                     "CONFLICT_PENDING".equals(f.getStatus())
                                     || "AMBIGUOUS".equals(f.getStatus())
                                     || "INVALID".equals(f.getValidationStatus())
+                                    || "INVALID".equals(f.getStatus())
+                                    || "REVIEW_REQUIRED".equals(f.getStatus())
+                                    || "STALE".equals(f.getStatus())
+                                    || "DEFAULT".equals(f.getStatus())
+                                    || "MISSING".equals(f.getStatus())
+                                    || "MISSING_DATA".equals(f.getStatus())
+                                    || "NEEDS_REVIEW".equals(f.getValidationStatus())
+                                    || "CONFIRMATION_REQUIRED".equals(f.getEmployeeVerificationStatus())
                             ));
             if (hasReviewIssues) {
                 session.setStatus(ProcessingState.REVIEW_REQUIRED);
@@ -343,6 +377,7 @@ public class ProcessingJobService {
                 session.setStatus(ProcessingState.READY_FOR_EXPORT);
                 session.setProgressStage("ready_for_export");
             }
+            sessionService.save(session);
         } catch (Exception ex) {
             log.warn("session={} job={} event=processing_failed reason={}",
                     session.getSessionId(), session.getPythonJobId(), ex.getMessage());

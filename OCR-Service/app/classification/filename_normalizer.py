@@ -13,9 +13,10 @@ from app.classification import document_types as dt
 _SPELLING_MAP: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bcirf\b", re.IGNORECASE), "crif"),
     (re.compile(r"\bcibl\b", re.IGNORECASE), "cibil"),
-    (re.compile(r"\badhar\b", re.IGNORECASE), "aadhaar"),
-    (re.compile(r"\baadhar\b", re.IGNORECASE), "aadhaar"),
-    (re.compile(r"\badhaar\b", re.IGNORECASE), "aadhaar"),
+    (re.compile(r"\bpan[\s_\-]*(?:aa?d+h[ae]+r)(?:card)?\b", re.IGNORECASE), "pan aadhaar"),
+    (re.compile(r"\b(?:aa?d+h[ae]+r)[\s_\-]*pan(?:card)?\b", re.IGNORECASE), "aadhaar pan"),
+    (re.compile(r"\b(?:aa?d+h[ae]+r)card\b", re.IGNORECASE), "aadhaar card"),
+    (re.compile(r"\b(?:aa?d+h[ae]+r)\b", re.IGNORECASE), "aadhaar"),
     (re.compile(r"\budhyam\b", re.IGNORECASE), "udyam"),
     (re.compile(r"\budyamregistration\b", re.IGNORECASE), "udyam"),
     (re.compile(r"\bpancard\b", re.IGNORECASE), "pan card"),

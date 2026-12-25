@@ -99,6 +99,12 @@ public class ProcessingSessionService {
         return session;
     }
 
+    public void save(ProcessingSession session) {
+        if (session != null) {
+            sessionRepository.save(session);
+        }
+    }
+
     public int getMaxFilesPerSession() {
         return maxFilesPerSession;
     }

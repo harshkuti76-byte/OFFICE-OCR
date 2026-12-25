@@ -42,3 +42,17 @@ backend/target/
 *.sqlite
 *.sqlite3
 *.log
+
+# Desktop build output and bundled local runtime artifacts
+desktop/node_modules/
+desktop/dist-client/
+desktop/dist-server/
+build-stage/
+release-build/
+release/*.exe
+release/*.blockmap
+release/*.7z
+
+# Local OCR session data
+storage/sessions/*
+!storage/sessions/.gitkeep

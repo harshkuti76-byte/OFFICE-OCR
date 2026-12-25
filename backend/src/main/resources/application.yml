@@ -1,6 +1,6 @@
 server:
-  address: 127.0.0.1
-  port: 8080
+  address: ${OFFICE_OCR_BIND_ADDRESS:127.0.0.1}
+  port: ${OFFICE_OCR_PORT:8080}
 
 spring:
   application:
@@ -11,17 +11,20 @@ spring:
       max-request-size: 250MB
 
 officeocr:
-  storage-dir: ../storage
+  version: ${OFFICE_OCR_VERSION:2.0.0}
+  storage-dir: ${OFFICE_OCR_STORAGE_DIR:../storage}
   max-file-size-mb: 50
   max-files-per-session: 50
   pcrif-source-policy: PERSONAL_CRIF
   pcrif-policy-confirmed: false
+  device-auth:
+    enabled: ${OFFICE_OCR_DEVICE_AUTH:false}
   validation:
     min-confidence-threshold: 0.55
     high-confidence-threshold: 0.80
     factory-address-follows-registered: true
   ocr-service:
-    base-url: http://127.0.0.1:8000
+    base-url: ${OFFICE_OCR_PYTHON_URL:http://127.0.0.1:8000}
     connect-timeout-ms: 5000
     request-timeout-ms: 180000
     max-retries: 2
@@ -29,4 +32,6 @@ officeocr:
     allowed-origins:
       - http://127.0.0.1:5173
       - http://localhost:5173
+      - file://
+      - "null"
 

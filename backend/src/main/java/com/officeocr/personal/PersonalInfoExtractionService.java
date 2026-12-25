@@ -285,26 +285,43 @@ public class PersonalInfoExtractionService {
         if (val == null) return false;
         String v = val.trim();
         if (v.length() < 2 || v.length() > 80) return false;
-        // Reject dates, labels with colons/slashes/@, or any numeric strings (e.g. "D.O.B:22/10/1988")
-        if (v.matches(".*[\\d:/@].*")) return false;
+        // Reject digits, colons, slashes, @, parentheses, brackets, and symbol noise (e.g. "Universal ID Number (UID)", "D.O.B:22/10/1988")
+        if (v.matches(".*[\\d:/@()\\[\\]#%*].*")) return false;
         String u = v.toUpperCase(Locale.ROOT);
-        if (u.equals("PAN") || u.equals("DOB") || u.equals("D.O.B") || u.equals("GENDER")
-                || u.equals("ADDRESS") || u.equals("N/A") || u.equals("NA") || u.equals("NONE")
-                || u.equals("MALE") || u.equals("FEMALE") || u.equals("OTHER") || u.equals("NAME")) {
-            return false;
-        }
-        String[] banned = {
+        String[] bannedPhrases = {
                 "D.O.B", "DATE OF BIRTH", "TRANSUNION", "CRIF HIGH MARK", "OCCUPATION CODE",
                 "ACCOUNT STATUS", "PERSONAL INFORMATION", "CONSUMER NAME", "APPLICANT NAME",
-                "BORROWER NAME", "REPORT DATE", "AADHAAR", "AADHAR", "ADDRESS", "MOBILE",
-                "EMAIL", "TELEPHONE", "IDENTIFICATION", "CREDIT SCORE", "NOT AVAILABLE",
-                "ENQUIRY", "CONTROL NUMBER", "REFERENCE NO", "INCOME TAX"
+                "BORROWER NAME", "REPORT DATE", "NOT AVAILABLE", "NOT REPORTED",
+                "CONTROL NUMBER", "REFERENCE NO", "REPORT REFERENCE", "INCOME TAX",
+                "PERMANENT ACCOUNT", "IDENTIFICATION INFORMATION", "ADDRESS CATEGORY",
+                "CODE DESCRIPTION", "RATION CARD", "UNIVERSAL ID", "DRIVER'S LICENSE",
+                "DRIVERS LICENSE", "DRIVING LICENCE", "VOTER ID", "PASSPORT NUMBER",
+                "ACCOUNT NUMBER", "AADHAAR NUMBER", "AADHAR NUMBER", "CREDIT SCORE"
         };
-        for (String b : banned) {
+        for (String b : bannedPhrases) {
             if (u.contains(b)) return false;
         }
-        // Must contain at least two Unicode letters. OCR can legitimately return
-        // Gujarati, Hindi and other non-ASCII person names.
+        // Reject any standalone document/ID/table/legend header token
+        Set<String> bannedTokens = Set.of(
+                "PAN", "DOB", "UID", "ID", "GENDER", "ADDRESS", "NA", "NONE", "NIL",
+                "MALE", "FEMALE", "OTHER", "NAME", "NUMBER", "NO", "CARD", "PASSPORT",
+                "LICENSE", "LICENCE", "DRIVER", "DRIVERS", "RATION", "UNIVERSAL", "VOTER",
+                "IDENTIFICATION", "IDENTIFICATIONS", "DOCUMENT", "DOCUMENTS", "ACCOUNT",
+                "ACCOUNTS", "STATUS", "REPORT", "SECTION", "LEGEND", "GLOSSARY",
+                "OCCUPATION", "CATEGORY", "SUMMARY", "DESCRIPTION", "CODE", "CODES",
+                "TYPE", "TYPES", "ENQUIRY", "ENQUIRIES", "CONTROL", "REFERENCE",
+                "AADHAAR", "AADHAR", "AADHER", "BIRTH", "DATE", "MOBILE", "EMAIL",
+                "TELEPHONE", "PHONE", "CREDIT", "SCORE", "CIBIL", "CRIF", "BUREAU",
+                "BANK", "PERMANENT", "AUTHORITY", "INDIA", "SIGNATURE", "INFORMATION"
+        );
+        String[] tokens = u.replaceAll("[^\\p{L}'\\s.-]", " ").trim().split("\\s+");
+        if (tokens.length == 0 || tokens.length > 6) return false;
+        for (String tok : tokens) {
+            String cleanTok = tok.replaceAll("^[.'-]+|[.'-]+$", "");
+            if (cleanTok.isEmpty()) continue;
+            if (bannedTokens.contains(cleanTok)) return false;
+        }
+        // Must contain at least two Unicode letters (supports English, Gujarati, Hindi person names)
         long letters = v.codePoints().filter(Character::isLetter).count();
         return letters >= 2;
     }

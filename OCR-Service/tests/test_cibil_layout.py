@@ -30,7 +30,7 @@ def test_personal_only():
 def test_dates_independent():
     text="Report Date & Time: 07/04/2025 19:23\nDate of Request: 12/04/2025\nDate of Issue: 15/04/2025"
     assert fields(text)["PERS_CIBIL_DATE"]=="07/04/2025"
-    for data,expected in [(text,"15-04-2025"),(text.splitlines()[0],None),(text.replace("15/04","07/04"),"07-04-2025")]:
+    for data,expected in [(text,"12-04-2025"),(text.splitlines()[0],None),(text.replace("12/04","07/04"),"07-04-2025")]:
         out=PersonalCrifExtractor().extract(ExtractionContext(dt.PERSONAL_CRIF,data))
         assert next((c.value for c in out.candidates if c.semanticField=="PERS_CRIF_DATE"),None)==expected
     assert "PERS_CIBIL_DATE" not in fields("Report Date & Time:\nDOB: 02/04/1990\nDate of Issue: 02/04/2025")

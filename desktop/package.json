@@ -1,0 +1,17 @@
+{
+  "name": "office-ocr-desktop",
+  "productName": "Office OCR",
+  "version": "2.0.0",
+  "description": "Office OCR — Document Extraction & Data Capture (Offline Desktop Application)",
+  "author": "Office OCR",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:standalone": "electron-builder --win nsis --publish never --config electron-builder-standalone.yml"
+  },
+  "devDependencies": {
+    "electron": "^35.1.5",
+    "electron-builder": "^26.0.12"
+  }
+}
+

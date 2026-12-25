@@ -191,7 +191,21 @@ def _process_single_document(idx: int, orig_name: str, file_path: Path, lang: st
             page_tokens: list[OcrTokenBox] = []
             page_dims: tuple[int, int] | None = None
             pil_img = None
-            if txt:
+            kyc_filename_hint = any(
+                h in fn_hint.doc_type_hints
+                for h in (dt.PAN_CARD, dt.AADHAAR_CARD, dt.COMBINED_PAN_AADHAAR)
+            )
+            kyc_text_cue = bool(
+                PAN_RE.search(txt.upper())
+                or _re.search(r"(?i)(?:aadhaar|aadhar|uidai|permanent\s+account|income\s+tax|father.?s\s+name)", txt)
+                or _re.search(r"\b[2-9]\d{3}[\s-]?\d{4}[\s-]?\d{4}\b", txt)
+            )
+            # Some mixed/card PDFs have a non-empty but useless text layer. Do not
+            # treat that as readable KYC text: route the page through the existing
+            # 300-DPI local OCR path when filename hints identify PAN/Aadhaar and
+            # the text layer contains no KYC cue.
+            text_layer_usable = bool(txt) and not (kyc_filename_hint and not kyc_text_cue)
+            if text_layer_usable:
                 engines_used.add("pypdf")
                 # pypdf reads the text stream but has no word boxes for the gauge.
                 if "cibil" in txt.lower() and "score" in txt.lower() and "commercial credit" not in txt.lower():
@@ -207,6 +221,9 @@ def _process_single_document(idx: int, orig_name: str, file_path: Path, lang: st
                 page_texts.append((p_i + 1, txt, conf, page_tokens, page_dims, None))
             else:
                 import pypdfium2 as pdfium
+
+                if txt:
+                    engines_used.add("pypdf_text_rejected_for_targeted_ocr")
 
                 if pdfium_doc is None:
                     pdfium_doc = pdfium.PdfDocument(str(file_path))
@@ -256,6 +273,36 @@ def _process_single_document(idx: int, orig_name: str, file_path: Path, lang: st
                         engines_used.add(f"osd_rotate_{angle}")
                         low_txt = txt.lower()
 
+                # A combined PAN/Aadhaar PDF may contain a sideways PAN card
+                # whose OCR confidence is deceptively high because the page is
+                # noisy. Recover it with the existing offline Tesseract path
+                # even when Paddle retry is disabled or unavailable.
+                pan_like_filename = any(
+                    h in fn_hint.doc_type_hints for h in (dt.PAN_CARD, dt.COMBINED_PAN_AADHAAR)
+                )
+                if (
+                    not err
+                    and pan_like_filename
+                    and not PAN_RE.search(txt.upper())
+                    and len(txt.strip()) < 5000
+                ):
+                    for rot_deg in (90, 270, 180):
+                        rot_cand = pil_img.rotate(rot_deg, expand=True)
+                        r_txt, r_conf, r_method, r_err, r_tokens, r_dims = _OCR_ENGINE.recognize_image_with_boxes(
+                            rot_cand, lang=lang, prefer_tesseract=True
+                        )
+                        r_upper = (r_txt or "").upper()
+                        if not r_err and r_txt.strip() and (
+                            PAN_RE.search(r_upper)
+                            or _re.search(r"(?i)(?:PERMANENT\s+ACCOUNT|INCOME\s+TAX).{0,120}(?:PAN|NUMBER)", r_txt)
+                        ):
+                            pil_img = rot_cand
+                            txt, conf, page_tokens, page_dims = r_txt, r_conf, r_tokens, r_dims
+                            engines_used.add(f"kyc_rotate_{rot_deg}")
+                            engines_used.add(r_method)
+                            low_txt = r_txt.lower()
+                            break
+
                 # Multi-card segmentation ONLY when >= 2 sub-regions carry distinct readable card text
                 segmented_cards = detect_card_regions(pil_img) if (not err and kyc_hint) else []
                 multi_card_ocr: list[tuple[object, str, float | None, str, str | None, list[OcrTokenBox], tuple[int, int] | None]] = []
@@ -276,40 +323,71 @@ def _process_single_document(idx: int, orig_name: str, file_path: Path, lang: st
                                 engines_used.add(p_method)
                         page_texts.append((p_i + 1, c_txt, c_conf, c_tokens, c_dims, c_img))
                 else:
-                    # Targeted PaddleOCR retry ONLY where Tesseract struggles
+                    # Targeted PaddleOCR retry ONLY where Tesseract struggles (including halftone/sideways PAN cards)
                     if allow_paddle_retry and not err:
+                        is_pan_page = bool(PAN_RE.search(txt.upper())) or any(
+                            k in low_txt for k in ("income tax", "incometax", "permanent account", "father's name", "fathers name")
+                        )
                         needs_kyc_retry = kyc_hint and (
                             (conf is not None and conf < 0.68)
-                            or (not PAN_RE.search(txt) and ("income" in low_txt or dt.PAN_CARD in fn_hint.doc_type_hints or dt.COMBINED_PAN_AADHAAR in fn_hint.doc_type_hints))
+                            or is_pan_page
+                            or (not PAN_RE.search(txt) and (dt.PAN_CARD in fn_hint.doc_type_hints or dt.COMBINED_PAN_AADHAAR in fn_hint.doc_type_hints))
                         )
                         if needs_kyc_retry:
                             import numpy as _np
+                            from app.extractors.pan_extractor import PanExtractor as _PanExt
+                            from app.extractors.base_extractor import ExtractionContext as _ExtCtx
                             _page_mean = float(_np.array(pil_img).mean())
                             if _page_mean < 248.0:
-                                p_txt, p_conf, p_method, p_err, p_tokens, p_dims = _OCR_ENGINE.recognize_crop_paddle(pil_img, max_width=750)
+                                paddle_w = 1150 if is_pan_page else 750
+                                p_txt, p_conf, p_method, p_err, p_tokens, p_dims = _OCR_ENGINE.recognize_crop_paddle(pil_img, max_width=paddle_w)
                                 if not p_err and p_txt.strip() and (
-                                    (p_conf or 0.0) >= (conf or 0.0) or PAN_RE.search(p_txt)
+                                    (p_conf or 0.0) >= (conf or 0.0) or PAN_RE.search(p_txt.upper())
                                 ):
                                     txt, conf, page_tokens, page_dims = p_txt, p_conf, p_tokens, p_dims
                                     engines_used.add(p_method)
                                     low_txt = txt.lower()
-                                # Rotated KYC card recovery ONLY when upright OCR yielded almost no text (< 25 chars) on a non-blank page
-                                if len(txt.strip()) < 25 and not PAN_RE.search(txt.upper()):
+                                # Rotated KYC card recovery when upright OCR yielded almost no text OR a sideways PAN card missed Name/Father's Name
+                                _pan_missing_names = False
+                                if PAN_RE.search(txt.upper()):
+                                    _probe = _PanExt().extract(_ExtCtx(
+                                        filename=orig_name, doc_type=dt.PAN_CARD, page_number=p_i + 1,
+                                        text=txt, ocr_confidence=conf, tokens=page_tokens, page_dims=page_dims,
+                                    ))
+                                    _sem_found = {c.semanticField for c in _probe.candidates}
+                                    _pan_missing_names = not ({"PROP_NAME", "PROP_FATHER_NAME"} <= _sem_found)
+                                if (len(txt.strip()) < 25 and not PAN_RE.search(txt.upper())) or _pan_missing_names:
                                     for rot_deg in (90, 270, 180):
                                         rot_cand = pil_img.rotate(rot_deg, expand=True)
-                                        r_txt, r_conf, r_method, r_err, r_tokens, r_dims = _OCR_ENGINE.recognize_crop_paddle(rot_cand, max_width=750)
+                                        r_txt, r_conf, r_method, r_err, r_tokens, r_dims = _OCR_ENGINE.recognize_crop_paddle(rot_cand, max_width=1150)
                                         r_low = (r_txt or "").lower()
-                                        if not r_err and r_txt.strip() and (
-                                            PAN_RE.search(r_txt.upper())
-                                            or _re.search(r"\b\d{4}[\s:-]?\d{4}[\s:-]?\d{4}\b", r_txt)
-                                            or any(k in r_low for k in ("income tax", "permanent account", "father's name", "government of india", "uidai"))
-                                        ):
-                                            pil_img = rot_cand
-                                            txt, conf, page_tokens, page_dims = r_txt, r_conf, r_tokens, r_dims
-                                            engines_used.add(f"kyc_rotate_{rot_deg}")
-                                            engines_used.add(r_method)
-                                            low_txt = r_low
-                                            break
+                                        if not r_err and r_txt.strip():
+                                            if _pan_missing_names:
+                                                _r_probe = _PanExt().extract(_ExtCtx(
+                                                    filename=orig_name, doc_type=dt.PAN_CARD, page_number=p_i + 1,
+                                                    text=r_txt, ocr_confidence=r_conf, tokens=r_tokens, page_dims=r_dims,
+                                                ))
+                                                _r_sems = {c.semanticField for c in _r_probe.candidates}
+                                                if {"PROP_PAN", "PROP_NAME", "PROP_FATHER_NAME"} <= _r_sems or (
+                                                    "PROP_NAME" in _r_sems and "PROP_FATHER_NAME" in _r_sems
+                                                ):
+                                                    pil_img = rot_cand
+                                                    txt, conf, page_tokens, page_dims = r_txt, r_conf, r_tokens, r_dims
+                                                    engines_used.add(f"kyc_rotate_{rot_deg}")
+                                                    engines_used.add(r_method)
+                                                    low_txt = r_low
+                                                    break
+                                            elif (
+                                                PAN_RE.search(r_txt.upper())
+                                                or _re.search(r"\b\d{4}[\s:-]?\d{4}[\s:-]?\d{4}\b", r_txt)
+                                                or any(k in r_low for k in ("income tax", "permanent account", "father's name", "government of india", "uidai"))
+                                            ):
+                                                pil_img = rot_cand
+                                                txt, conf, page_tokens, page_dims = r_txt, r_conf, r_tokens, r_dims
+                                                engines_used.add(f"kyc_rotate_{rot_deg}")
+                                                engines_used.add(r_method)
+                                                low_txt = r_low
+                                                break
                             # Targeted left-column Aadhaar Back enhancement (English first; multi-script only if < 25 chars)
                             if (
                                 ("address" not in low_txt and "સરનામું" not in txt and "पता" not in txt and not _re.search(r"\b[1-9]\d{5}\b", txt))
@@ -582,6 +660,12 @@ def _process_single_document(idx: int, orig_name: str, file_path: Path, lang: st
         doc_type = dt.COMBINED_PAN_AADHAAR
     else:
         doc_type = Counter(page_types).most_common(1)[0][0] if page_types else "UNKNOWN"
+    # Bureau reports (CIBIL/CRIF) must never emit PAN_CARD/AADHAAR_CARD candidates from appendix/legend pages
+    if doc_type in {dt.PERSONAL_CIBIL, dt.COMMERCIAL_CIBIL, dt.PERSONAL_CRIF, dt.COMMERCIAL_CRIF}:
+        all_candidates = [
+            c for c in all_candidates
+            if c.documentType not in {dt.PAN_CARD, dt.AADHAAR_CARD, dt.AADHAAR_FRONT, dt.AADHAAR_BACK}
+        ]
     duration_ms = round((time.perf_counter() - started) * 1000.0, 2)
     result = InternalDocumentResult(
         documentId=f"doc-{idx}",

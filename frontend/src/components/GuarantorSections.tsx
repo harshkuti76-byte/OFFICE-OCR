@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiClient } from '../services/api';
 import type { DocumentMetadata, FieldActionType, GuarantorsResponse, JavaExtractedField } from '../types/api';
+import { isGuarantorActive, matchesFieldFilter, matchesFieldSearch, type FilterMode } from '../utils/fieldFiltering';
 
 interface GuarantorSectionsProps {
   sessionId: string;
   accessToken: string;
   documents: DocumentMetadata[];
   refreshToken: string;
+  filterMode?: FilterMode;
+  search?: string;
+  onDataLoaded?: (data: GuarantorsResponse) => void;
+  onFieldUpdated?: () => Promise<void> | void;
 }
 
 function maskSensitiveDisplay(fieldCode: string, value: string | null, revealed: boolean): string {
@@ -43,24 +48,34 @@ export function GuarantorSections({
   accessToken,
   documents,
   refreshToken,
+  filterMode = 'all',
+  search = '',
+  onDataLoaded,
+  onFieldUpdated,
 }: GuarantorSectionsProps) {
   const [data, setData] = useState<GuarantorsResponse | null>(null);
-  const [openSections, setOpenSections] = useState<Record<number, boolean>>({ 1: true, 2: false, 3: false });
+  const [openSections, setOpenSections] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: false });
   const [revealedKeys, setRevealedKeys] = useState<Record<string, boolean>>({});
   const [modalField, setModalField] = useState<JavaExtractedField | null>(null);
   const [manualValue, setManualValue] = useState('');
   const [reason, setReason] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewLabel, setPreviewLabel] = useState<string | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
 
   const loadGuarantors = useCallback(async () => {
     try {
       const res = await apiClient.getGuarantors(sessionId, accessToken);
       setData(res);
+      if (onDataLoaded) {
+        onDataLoaded(res);
+      }
     } catch {
       // Keep UI quiet if session hasn't initialized guarantor state yet
     }
-  }, [sessionId, accessToken]);
+  }, [sessionId, accessToken, onDataLoaded]);
 
   useEffect(() => {
     void loadGuarantors();
@@ -76,21 +91,57 @@ export function GuarantorSections({
     }
   };
 
+  const openReviewModal = (field: JavaExtractedField) => {
+    setErrorMsg(null);
+    setReason('');
+    setPreviewUrl(null);
+    setPreviewLabel(null);
+    setModalField(field);
+    setManualValue(field.value ?? '');
+  };
+
+  const handleViewSource = async (docName?: string | null, pageNum?: number | null) => {
+    if (!docName) return;
+    const matched = documents.find((d) => d.original_filename.toLowerCase() === docName.toLowerCase());
+    if (!matched) {
+      setErrorMsg(`Source document '${docName}' is not available for image preview.`);
+      return;
+    }
+    setLoadingPreview(true);
+    setErrorMsg(null);
+    try {
+      const rendered = await apiClient.fetchDocumentPageImage(sessionId, accessToken, matched.document_id, pageNum ?? 1, 1.5);
+      setPreviewUrl(rendered.objectUrl);
+      setPreviewLabel(`${docName}${pageNum != null ? ` · Page ${pageNum}` : ''}`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Failed to load source document preview.');
+    } finally {
+      setLoadingPreview(false);
+    }
+  };
+
   const handleAction = async (action: FieldActionType, candidateId?: string, overrideVal?: string) => {
     if (!modalField) return;
     setSaving(true);
     setErrorMsg(null);
     try {
-      const res = await apiClient.applyGuarantorFieldAction(sessionId, accessToken, {
+      await apiClient.applyGuarantorFieldAction(sessionId, accessToken, {
         fieldCode: modalField.fieldCode,
         action,
         candidateId,
         manualValue: overrideVal ?? manualValue,
         reason: reason || undefined,
       });
-      setModalField(res.field);
-      setManualValue(res.field.value ?? '');
       await loadGuarantors();
+      if (onFieldUpdated) {
+        await onFieldUpdated();
+      }
+      // The server has already persisted the correction and removed its conflict;
+      // close the review dialog so the refreshed row is the single source of truth.
+      setModalField(null);
+      setManualValue('');
+      setPreviewUrl(null);
+      setPreviewLabel(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Action failed.');
     } finally {
@@ -148,7 +199,16 @@ export function GuarantorSections({
       )}
 
       {sections.map((sec) => {
-        const isOpen = Boolean(openSections[sec.num]);
+        const isFiltering = filterMode !== 'all' || search.trim().length > 0;
+        const active = isGuarantorActive(sec.fields);
+        const visibleFields = isFiltering
+          ? sec.fields.filter((f) => matchesFieldFilter(f, filterMode) && matchesFieldSearch(f, search))
+          : sec.fields;
+        // During active global filtering/search, hide inactive guarantors or sections with 0 matches, and auto-expand sections that have matches
+        if (isFiltering && (!active || visibleFields.length === 0)) {
+          return null;
+        }
+        const isOpen = isFiltering ? true : Boolean(openSections[sec.num]);
         const extractedCount = sec.fields.filter((f) => f.value && f.value.trim().length > 0).length;
         return (
           <div key={sec.num} className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
@@ -162,6 +222,11 @@ export function GuarantorSections({
                 <span className="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-semibold text-blue-800">
                   {extractedCount}/{sec.fields.length} Populated
                 </span>
+                {isFiltering && (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-900">
+                    {visibleFields.length} Matching
+                  </span>
+                )}
               </div>
               <span className="text-xs font-semibold text-slate-600">
                 {isOpen ? 'Collapse ▲' : 'Expand ▼'}
@@ -185,12 +250,13 @@ export function GuarantorSections({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 bg-white">
-                    {sec.fields.map((field) => {
+                    {visibleFields.map((field) => {
                       const sensitive = field.fieldCode.endsWith("PAN'") || field.fieldCode.endsWith("ADHAR'");
                       const revealed = Boolean(revealedKeys[field.fieldCode]);
                       const displayVal = maskSensitiveDisplay(field.fieldCode, field.value, revealed);
                       const primaryEv = field.candidates[0]?.evidence;
-                      const conf = field.confidenceScore ?? field.candidates[0]?.confidenceScore;
+                      const isAccepted = Boolean(field.value && field.value.trim().length > 0) && field.validationStatus !== 'INVALID';
+                      const conf = isAccepted ? (field.confidenceScore ?? field.candidates[0]?.confidenceScore) : null;
                       return (
                         <tr key={field.fieldCode} className="hover:bg-slate-50/80">
                           <td className="px-4 py-2 font-mono text-xs text-slate-500">{field.rowNumber}</td>
@@ -233,9 +299,14 @@ export function GuarantorSections({
                             {conf != null ? `${Math.round(conf * 100)}%` : <span className="text-slate-300">—</span>}
                           </td>
                           <td className="px-4 py-2 whitespace-nowrap">
-                            <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${badgeClass(field.status)}`}>
+                            <button
+                              type="button"
+                              onClick={() => openReviewModal(field)}
+                              title="Click to review or resolve this field"
+                              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium cursor-pointer hover:opacity-80 transition ${badgeClass(field.status)}`}
+                            >
                               {field.status}
-                            </span>
+                            </button>
                           </td>
                           <td className="px-4 py-2 text-xs text-slate-600 whitespace-nowrap">
                             {field.employeeVerificationStatus ?? 'PENDING_REVIEW'}
@@ -243,15 +314,10 @@ export function GuarantorSections({
                           <td className="px-4 py-2 text-right whitespace-nowrap">
                             <button
                               type="button"
-                              onClick={() => {
-                                setErrorMsg(null);
-                                setReason('');
-                                setModalField(field);
-                                setManualValue(field.value ?? '');
-                              }}
+                              onClick={() => openReviewModal(field)}
                               className="rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-800 hover:bg-blue-100"
                             >
-                              Review
+                              {field.candidates.length > 0 ? `Review (${field.candidates.length})` : 'Review'}
                             </button>
                           </td>
                         </tr>
@@ -317,16 +383,39 @@ export function GuarantorSections({
                         {cand.evidence?.sectionHeading ? ` [Section: ${cand.evidence.sectionHeading}]` : ''}
                         {cand.evidence?.domPath ? ` [DOM: ${cand.evidence.domPath}]` : ''}
                       </p>
-                      <button
-                        type="button"
-                        disabled={saving}
-                        onClick={() => void handleAction('SELECT_CANDIDATE', cand.candidateId, cand.normalizedValue)}
-                        className="rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
-                      >
-                        Select Candidate
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleAction('SELECT_CANDIDATE', cand.candidateId, cand.normalizedValue)}
+                          className="rounded border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 hover:bg-emerald-100"
+                        >
+                          Select Candidate
+                        </button>
+                        {cand.evidence?.documentName && (
+                          <button
+                            type="button"
+                            disabled={loadingPreview}
+                            onClick={() => void handleViewSource(cand.evidence?.documentName, cand.evidence?.pageNumber)}
+                            className="rounded border border-blue-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-blue-800 hover:bg-blue-50"
+                          >
+                            {loadingPreview ? 'Loading Preview...' : 'View Source'}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ))}
+                  {previewUrl && (
+                    <div className="rounded-lg border border-slate-300 bg-slate-100 p-2 space-y-1.5">
+                      <div className="flex items-center justify-between text-[11px] font-semibold text-slate-700">
+                        <span>Source Preview: {previewLabel}</span>
+                        <button type="button" onClick={() => setPreviewUrl(null)} className="text-blue-700 underline">
+                          Hide Preview
+                        </button>
+                      </div>
+                      <img src={previewUrl} alt={previewLabel ?? 'Source Preview'} className="max-h-72 w-auto mx-auto rounded border border-slate-200 bg-white" />
+                    </div>
+                  )}
                 </div>
               )}
 

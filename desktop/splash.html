@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Office OCR</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: #ffffff;
+      color: #0f172a;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid #d1fae5;
+      padding: 24px;
+      text-align: center;
+      user-select: none;
+    }
+
+    img {
+      max-width: 280px;
+      max-height: 200px;
+      object-fit: contain;
+      margin-bottom: 18px;
+    }
+
+    .ver {
+      font-size: 12px;
+      color: #065f46;
+      font-weight: 600;
+      margin-top: 4px;
+    }
+
+    .sub {
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 8px;
+    }
+  </style>
+</head>
+
+<body>
+  <img src="splash-logo.png" alt="Office OCR" />
+  <div class="ver">Version 2.0.0 · Offline Office Edition</div>
+  <div id="status" class="sub">Starting Office OCR workspace...</div>
+  <script>
+    window.setStartupStatus = (message) => {
+      const element = document.getElementById('status');
+      if (element) element.textContent = message;
+    };
+  </script>
+</body>
+
+</html>

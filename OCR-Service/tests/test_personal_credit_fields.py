@@ -39,7 +39,7 @@ def test_personal_crif_glued_dob_age_and_perform_consumer_score():
     assert m["PROP_NAME"] == "PATEL RAMESH CHANDUBHAI"
     assert m["PROP_DOB"] == "15-06-1978"
     assert m["PERS_CRIF_SCORE"] == "721"
-    assert m["PERS_CRIF_DATE"] == "26-02-2026"
+    assert m["PERS_CRIF_DATE"] == "24-02-2026"
     assert any("Date of Issue (meta): 26-02-2026" in ev for f in out.credit_facts for ev in f.rawEvidence)
 
 
@@ -56,15 +56,15 @@ def test_personal_crif_multiple_dates_picks_upper_right_date_of_request_dd_mm_yy
     ])
     tokens = [
         OcrTokenBox(text="CRIF HIGH MARK", bbox=[40.0, 20.0, 240.0, 42.0], confidence=0.99),
-        OcrTokenBox(text="Date of Issue: 12/12/2026", bbox=[460.0, 22.0, 720.0, 42.0], confidence=0.99),
+        OcrTokenBox(text="Date of Request: 10/12/2026", bbox=[460.0, 22.0, 720.0, 42.0], confidence=0.99),
         OcrTokenBox(text="Account Opened Date: 05/03/2021", bbox=[40.0, 500.0, 320.0, 520.0], confidence=0.99),
     ]
     out = PersonalCrifExtractor().extract(
         ExtractionContext(doc_type=dt.PERSONAL_CRIF, filename="crif kavita mehta.pdf", text=text, page_number=1, tokens=tokens, page_dims=(750, 900))
     )
     dt_cand = next(c for c in out.candidates if c.semanticField == "PERS_CRIF_DATE")
-    assert dt_cand.rawValue == "12-12-2026"
-    assert dt_cand.sourceLabel == "Date of Issue:"
+    assert dt_cand.rawValue == "10-12-2026"
+    assert dt_cand.sourceLabel == "Date of Request:"
 
 
 def test_personal_cibil_datetime_am_pm_tz_and_multiple_3digit_numbers():

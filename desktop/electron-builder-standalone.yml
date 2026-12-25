@@ -1,0 +1,39 @@
+appId: com.officeocr.desktop
+productName: Office OCR
+copyright: Copyright © 2026 Office OCR
+publish: []
+compression: normal
+directories:
+  output: ../release-build
+files:
+  - main.js
+  - runtime-manager.js
+  - preload.js
+  - splash.html
+  - splash-logo.png
+  - package.json
+extraResources:
+  - from: ../frontend/dist
+    to: frontend-dist
+  - from: ../assets/branding
+    to: branding
+  - from: ../build-stage/standalone-bundle
+    to: standalone-bundle
+win:
+  icon: ../assets/branding/office-ocr-icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Office-OCR-Setup-2.0.0.exe
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Office OCR
+  installerIcon: ../assets/branding/office-ocr-icon.ico
+  uninstallerIcon: ../assets/branding/office-ocr-icon.ico
+  installerHeaderIcon: ../assets/branding/office-ocr-icon.ico
+  deleteAppDataOnUninstall: false

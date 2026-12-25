@@ -145,11 +145,17 @@ public class CandidateMergeService {
 
             FieldCandidate primary = cands.get(0);
             List<String> warnings = new ArrayList<>(primary.getWarnings());
-            field.setConfidenceScore(primary.getConfidenceScore());
             field.setMatchedEntity(primary.getMatchedEntity());
             field.setValidationReason(primary.getValidationReason());
             if ("INVALID".equals(primary.getValidationStatus())) {
+                // Section 18: Never display rejected candidate confidence or source as accepted final-field values
                 field.setValue(null);
+                field.setSourceDocument(null);
+                field.setConfidenceScore(null);
+                // Keep an invalid candidate visible as an ambiguity requiring
+                // review. The value/source/confidence remain cleared so a
+                // rejected value can never look accepted, while the review UI
+                // still explains why the field needs attention.
                 field.setStatus("AMBIGUOUS");
                 field.setValidationStatus("INVALID");
                 field.setWarnings(warnings);
@@ -158,28 +164,32 @@ public class CandidateMergeService {
                 boolean reportedStatus = "PCIBIL'".equals(code) && primary.getNormalizedValue() != null
                         && !primary.getNormalizedValue().matches("[0-9]+");
                 field.setValue(reportedStatus ? primary.getNormalizedValue() : null);
+                field.setConfidenceScore(reportedStatus ? primary.getConfidenceScore() : null);
                 field.setStatus("AMBIGUOUS");
                 field.setValidationStatus("NEEDS_REVIEW");
                 field.setWarnings(warnings);
                 field.setEmployeeVerificationStatus("CONFIRMATION_REQUIRED");
-            } else if ("USER_CONFIGURED_DEFAULT".equals(primary.getEvidence() != null ? primary.getEvidence().extractionMethod() : "")) {
-                field.setValue(primary.getNormalizedValue());
-                field.setStatus("DEFAULT");
-                field.setValidationStatus("NEEDS_REVIEW");
-                field.setWarnings(warnings);
-                field.setEmployeeVerificationStatus("CONFIRMATION_REQUIRED");
-            } else if (registryService.isCalculated(code)) {
-                field.setValue(primary.getNormalizedValue());
-                field.setStatus("CALCULATED");
-                field.setValidationStatus("VALIDATED");
-                field.setWarnings(warnings);
-                field.setEmployeeVerificationStatus("PENDING_REVIEW");
             } else {
-                field.setValue(primary.getNormalizedValue());
-                field.setStatus("EXTRACTED");
-                field.setValidationStatus("VALIDATED");
-                field.setWarnings(warnings);
-                field.setEmployeeVerificationStatus("PENDING_REVIEW");
+                field.setConfidenceScore(primary.getConfidenceScore());
+                if ("USER_CONFIGURED_DEFAULT".equals(primary.getEvidence() != null ? primary.getEvidence().extractionMethod() : "")) {
+                    field.setValue(primary.getNormalizedValue());
+                    field.setStatus("DEFAULT");
+                    field.setValidationStatus("NEEDS_REVIEW");
+                    field.setWarnings(warnings);
+                    field.setEmployeeVerificationStatus("CONFIRMATION_REQUIRED");
+                } else if (registryService.isCalculated(code)) {
+                    field.setValue(primary.getNormalizedValue());
+                    field.setStatus("CALCULATED");
+                    field.setValidationStatus("VALIDATED");
+                    field.setWarnings(warnings);
+                    field.setEmployeeVerificationStatus("PENDING_REVIEW");
+                } else {
+                    field.setValue(primary.getNormalizedValue());
+                    field.setStatus("EXTRACTED");
+                    field.setValidationStatus("VALIDATED");
+                    field.setWarnings(warnings);
+                    field.setEmployeeVerificationStatus("PENDING_REVIEW");
+                }
             }
         }
 

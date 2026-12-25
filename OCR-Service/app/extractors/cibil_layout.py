@@ -72,7 +72,9 @@ def score(ctx):
                 continue
             if OTHER.search(line) or height<max(1.25*normal,h*.011):
                 continue
-            if v in ("300","900"):
+            # 300 and 900 are valid real scores, but never accept them when they
+            # are merely the two printed range bounds beside the score gauge.
+            if v in ("300", "900") and re.search(r"(?i)300\s*[-–to]+\s*900|300\s+900", line):
                 continue
             if any(q!=t and q.text.strip().isdigit() and abs(q.bbox[1]-y)<height*.4 and
                    min(abs(q.bbox[2]-x),abs(q.bbox[0]-r))<height*.45 for q in row):
@@ -97,8 +99,8 @@ def score(ctx):
         return v, t.bbox, f"CIBIL score gauge, height {height:.1f}: {v}", t.confidence
     # Plain digital text / visible HTML cells. Never search arbitrary three-digit substrings.
     # Handle explicit "CREDITVISION® Score:745" (standard CIBIL HTML format)
-    m_cv = re.search(r"(?i)\bcreditvision\s*®?\s*score\s*[:\-]\s*([3-8]\d\d|900)\b", ctx.text)
-    if m_cv and m_cv.group(1) not in ("300", "900"):
+    m_cv = re.search(r"(?i)\bcreditvision\s*®?\s*score\s*[:\-]\s*(3\d\d|[4-8]\d\d|900)\b", ctx.text)
+    if m_cv:
         return m_cv.group(1), None, f"CREDITVISION Score: {m_cv.group(1)}", None
     lines=[s.strip() for s in ctx.text.splitlines() if s.strip()]
     for i,line in enumerate(lines):
@@ -117,7 +119,9 @@ def score(ctx):
                 return m_gauge.group(1), None, f"CIBIL score gauge: {m_gauge.group(1)}", None
             if SPECIAL.fullmatch(v):
                 return v.replace("N/A","NA"),None,"CIBIL score: "+v,None
-            if re.fullmatch(r"[3-8]\d\d|900",v) and (v not in ("300","900") or (j==0 and ":" in part)):
+            explicit_score = bool(re.search(r"(?i)(?:cibil|transunion|creditvision)?\s*score\s*[:=-]\s*" + re.escape(v) + r"\b", part))
+            range_bounds = bool(re.search(r"(?i)300\s*[-–to]+\s*900|300\s+900", part))
+            if re.fullmatch(r"[3-8]\d\d|900",v) and (v not in ("300","900") or explicit_score or (j == 0 and ":" in part) or (j <= 2 and not range_bounds)) and not (v in ("300", "900") and range_bounds):
                 return v,None,"CIBIL score: "+v,None
             if "300" in v and "900" in v:
                 continue

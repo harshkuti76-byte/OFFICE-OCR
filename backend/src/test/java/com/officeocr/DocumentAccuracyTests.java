@@ -167,7 +167,7 @@ class DocumentAccuracyTests {
 
             assertEquals("782", s.getFields().get("PCIBIL'").getValue());
             assertEquals("MISSING", s.getFields().get("PCRIF'").getStatus()); // wrong person rejected!
-            assertEquals("12-01-2025", s.getFields().get("PCIBILDATE'").getValue());
+            assertEquals("12/01/2025", s.getFields().get("PCIBILDATE'").getValue());
             // Strict document isolation: PCIBILDATE' must never be copied into PCRIFDATE'
             assertEquals("MISSING", s.getFields().get("PCRIFDATE'").getStatus());
             assertNull(s.getFields().get("PCRIFDATE'").getValue());
@@ -220,17 +220,17 @@ class DocumentAccuracyTests {
             mappingService.mapResults(s, new InternalJobResultDto("j2", "COMPLETED", List.of(cibil, crif), List.of()));
             mergeService.mergeAndDetectConflicts(s);
 
-            assertEquals("10-01-2025", s.getOriginalPersonalCibilDate());
+            assertEquals("10/01/2025", s.getOriginalPersonalCibilDate());
             assertEquals("15/01/2025", s.getOriginalPersonalCrifDate());
             assertEquals("EXTRACTED", s.getFields().get("PCIBILDATE'").getStatus());
-            assertEquals("10-01-2025", s.getFields().get("PCIBILDATE'").getValue());
+            assertEquals("10/01/2025", s.getFields().get("PCIBILDATE'").getValue());
             assertEquals("EXTRACTED", s.getFields().get("PCRIFDATE'").getStatus());
             assertEquals("15/01/2025", s.getFields().get("PCRIFDATE'").getValue());
             assertTrue(s.getConflicts().isEmpty());
 
             // Updating PCIBILDATE' manually must NEVER overwrite PCRIFDATE'
             conflictService.resolveConflicts(s, Map.of("PCIBILDATE'", "18/01/2025"));
-            assertEquals("18-01-2025", s.getFields().get("PCIBILDATE'").getValue());
+            assertEquals("18/01/2025", s.getFields().get("PCIBILDATE'").getValue());
             assertEquals("15/01/2025", s.getFields().get("PCRIFDATE'").getValue());
             assertEquals("EXTRACTED", s.getFields().get("PCRIFDATE'").getStatus());
         } finally {

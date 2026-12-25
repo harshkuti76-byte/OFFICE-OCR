@@ -12,7 +12,7 @@ import org.springframework.stereotype.Service;
 public class SourcePriorityEngine {
 
     private static final Map<String, Map<String, Integer>> FIELD_SOURCE_PRIORITIES = Map.ofEntries(
-            Map.entry("PROPNAME'", Map.of("PAN_CARD", 100, "AADHAAR_CARD", 80, "GST_CERTIFICATE", 70, "UDYAM_CERTIFICATE", 65)),
+            Map.entry("PROPNAME'", Map.of("PAN_CARD", 100, "COMBINED_PAN_AADHAAR", 100)),
             Map.entry("PROPFANAME'", Map.of("PAN_CARD", 100)),
             Map.entry("PROPDOB'", Map.of("PAN_CARD", 100, "AADHAAR_CARD", 75)),
             Map.entry("PROPPAN'", Map.of("PAN_CARD", 100, "GST_CERTIFICATE", 75)),

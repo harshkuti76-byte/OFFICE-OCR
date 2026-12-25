@@ -139,7 +139,7 @@ class ProprietorCreditMatchingTests {
             mergeService.mergeAndDetectConflicts(s);
 
             assertEquals("751", s.getFields().get("PCIBIL'").getValue());
-            assertEquals("10-02-2026", s.getFields().get("PCIBILDATE'").getValue());
+            assertEquals("10/02/2026", s.getFields().get("PCIBILDATE'").getValue());
             assertEquals("EXTRACTED", s.getFields().get("PCIBILDATE'").getStatus());
             assertEquals("721", s.getFields().get("PCRIF'").getValue());
             assertEquals("24/02/2026", s.getFields().get("PCRIFDATE'").getValue());
@@ -191,7 +191,7 @@ class ProprietorCreditMatchingTests {
             assertEquals("AMBIGUOUS", s.getFields().get("PCIBIL'").getStatus());
             assertEquals("CONFIRMATION_REQUIRED", s.getFields().get("PCIBIL'").getEmployeeVerificationStatus());
             assertEquals("NH", s.getFields().get("PCIBIL'").getCandidates().get(0).getNormalizedValue());
-            assertEquals("10-12-2026", s.getFields().get("PCIBILDATE'").getValue());
+            assertEquals("10/12/2026", s.getFields().get("PCIBILDATE'").getValue());
             assertEquals("MISSING", s.getFields().get("PCRIFDATE'").getStatus());
         } finally {
             cleanupService.deleteSession(s.getSessionId(), created.accessToken());

@@ -81,7 +81,6 @@ public class ProprietorIdentityService {
         }
         String nameFromPan = null;
         String nameFromAadhaar = null;
-        String nameFallback = null;
         String fatherFromPan = null;
         String pan = null;
         LocalDate dobFromPan = null;
@@ -125,20 +124,25 @@ public class ProprietorIdentityService {
                     }
                     case "PROP_NAME" -> {
                         String nm = normalizationService.normalizeWhitespace(c.value());
+                        if (!com.officeocr.personal.PersonalInfoExtractionService.isPlausiblePersonName(nm)) {
+                            break;
+                        }
                         if ("PAN_CARD".equals(cDocType)) {
                             nameFromPan = nm;
                             if (!docs.contains(doc.filename())) docs.add(doc.filename());
                         } else if ("AADHAAR_CARD".equals(cDocType)) {
+                            // Aadhaar name is retained only for identity consistency checking;
+                            // it is never used as the proprietor-name fallback.
                             if (nameFromAadhaar == null) nameFromAadhaar = nm;
-                            if (!docs.contains(doc.filename())) docs.add(doc.filename());
-                        } else if (nameFallback == null) {
-                            nameFallback = nm;
-                            if (!docs.contains(doc.filename())) docs.add(doc.filename());
                         }
                     }
                     case "PROP_FATHER_NAME" -> {
-                        if ("PAN_CARD".equals(cDocType) || fatherFromPan == null) {
-                            fatherFromPan = normalizationService.normalizeWhitespace(c.value());
+                        String fnm = normalizationService.normalizeWhitespace(c.value());
+                        if (!com.officeocr.personal.PersonalInfoExtractionService.isPlausiblePersonName(fnm)) {
+                            break;
+                        }
+                        if ("PAN_CARD".equals(cDocType)) {
+                            fatherFromPan = fnm;
                             if (!docs.contains(doc.filename())) docs.add(doc.filename());
                         }
                     }
@@ -162,30 +166,9 @@ public class ProprietorIdentityService {
                 }
             }
         }
-        // Fallback: if KYC PAN/Aadhaar was unreadable, recover proprietor name from personal bureau report matching sole-prop firm PAN
-        if (nameFromPan == null && nameFromAadhaar == null && nameFallback == null && firmIndPan != null) {
-            for (InternalDocumentResultDto doc : ocrResult.documents()) {
-                String dtype = doc.documentType() == null ? "" : doc.documentType();
-                if (!dtype.startsWith("PERSONAL_")) continue;
-                String rPan = findCandidateVal(doc, "PROP_PAN");
-                if (rPan == null && doc.creditReportFacts() != null && !doc.creditReportFacts().isEmpty()) {
-                    rPan = doc.creditReportFacts().get(0).subjectPan();
-                }
-                if (rPan != null && (rPan.equalsIgnoreCase(firmIndPan) || editDistance(rPan.toUpperCase(Locale.ROOT), firmIndPan) <= 1)) {
-                    String rName = findCandidateVal(doc, "PROP_NAME");
-                    if (rName == null && doc.creditReportFacts() != null && !doc.creditReportFacts().isEmpty()) {
-                        rName = doc.creditReportFacts().get(0).subjectName();
-                    }
-                    if (rName != null && com.officeocr.personal.PersonalInfoExtractionService.isPlausiblePersonName(rName)) {
-                        nameFallback = normalizationService.normalizeWhitespace(rName);
-                        if (pan == null) pan = firmIndPan;
-                        if (!docs.contains(doc.filename())) docs.add(doc.filename());
-                        break;
-                    }
-                }
-            }
-        }
-        String resolvedName = nameFromPan != null ? nameFromPan : (nameFromAadhaar != null ? nameFromAadhaar : nameFallback);
+        // Proprietor identity names are deliberately PAN-only. Aadhaar and bureau reports may
+        // verify other facts, but they must never become a fallback source for PROPNAME'/PROPFANAME'.
+        String resolvedName = nameFromPan;
         LocalDate resolvedDob = dobFromPan != null ? dobFromPan : dobFromAadhaar;
 
         // Cross-check PAN vs Aadhaar cardholder identity so two different individuals are never merged
@@ -193,8 +176,8 @@ public class ProprietorIdentityService {
         String aadhaarMismatchReason = null;
         if (nameFromPan != null && nameFromAadhaar != null && !namesMatch(nameFromPan, nameFromAadhaar)) {
             aadhaarMatchesPan = false;
-            aadhaarMismatchReason = "Aadhaar cardholder '" + nameFromAadhaar + "' does not match PAN cardholder '" + nameFromPan + "'";
-        } else if ((nameFromPan == null || nameFromAadhaar == null) && dobFromPan != null && dobFromAadhaar != null && !dobFromPan.equals(dobFromAadhaar)) {
+            aadhaarMismatchReason = "Aadhaar cardholder does not match PAN cardholder";
+        } else if (dobFromPan != null && dobFromAadhaar != null && !dobFromPan.equals(dobFromAadhaar)) {
             aadhaarMatchesPan = false;
             aadhaarMismatchReason = "Aadhaar DOB does not match PAN DOB";
         }
@@ -206,8 +189,6 @@ public class ProprietorIdentityService {
         boolean firmVerified = false;
         if (firmIdentity != null) {
             if (pan != null && firmIdentity.firmPan() != null && pan.equalsIgnoreCase(firmIdentity.firmPan())) {
-                firmVerified = true;
-            } else if (resolvedName != null && nameFallback != null && namesMatch(resolvedName, nameFallback)) {
                 firmVerified = true;
             }
         }

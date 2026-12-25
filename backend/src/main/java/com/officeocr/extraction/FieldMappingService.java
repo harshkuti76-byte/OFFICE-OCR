@@ -289,10 +289,18 @@ public class FieldMappingService {
                 if (!isScopeCompatible(targetCode, effectiveDocType)) {
                     continue;
                 }
-                if ((effectiveDocType != null && (effectiveDocType.startsWith("PERSONAL_") || effectiveDocType.startsWith("COMMERCIAL_")))) {
-                    if ("PROPNAME'".equals(targetCode) && propIdentity.fullName() != null) {
+                // Strict document-level & candidate-level PAN-only gate for PROPNAME' and PROPFANAME':
+                // CIBIL, CRIF, Aadhaar-only, GST, Udyam, and generic fallback documents are unconditionally forbidden.
+                if (isProprietorPanIdentityField(targetCode)) {
+                    String topDocType = doc.documentType() == null ? "" : doc.documentType().toUpperCase(Locale.ROOT);
+                    if (!("PAN_CARD".equals(topDocType) || "COMBINED_PAN_AADHAAR".equals(topDocType))) {
                         continue;
                     }
+                    if (!isVerifiedProprietorPanCandidate(targetCode, doc, sc, effectiveDocType, propIdentity, firmIdentity)) {
+                        continue;
+                    }
+                }
+                if ((effectiveDocType != null && (effectiveDocType.startsWith("PERSONAL_") || effectiveDocType.startsWith("COMMERCIAL_")))) {
                     if ("PROPPAN'".equals(targetCode) && propIdentity.pan() != null) {
                         continue;
                     }
@@ -318,7 +326,9 @@ public class FieldMappingService {
                 // Rule 6: FFADD' = FRADD' (derived strictly from finalized FRADD' when enabled; capture distinct factory evidence as warning)
                 if ("FFADD'".equals(targetCode)) continue;
                 // Cross-card identity guard: never merge mismatched Aadhaar card into PAN proprietor fields
-                if (!propIdentity.aadhaarMatchesPan() && "AADHAAR_CARD".equals(effectiveDocType)) {
+                if (!propIdentity.aadhaarMatchesPan() && "AADHAAR_CARD".equals(effectiveDocType)
+                        && ("PROPNAME'".equals(targetCode) || "PROPFANAME'".equals(targetCode)
+                        || "PROPADHAR'".equals(targetCode) || "PROPADD'".equals(targetCode))) {
                     continue;
                 }
 
@@ -636,6 +646,46 @@ public class FieldMappingService {
                 || "GST_CERTIFICATE".equals(docType);
     }
 
+    private boolean isProprietorPanIdentityField(String targetCode) {
+        return "PROPNAME'".equals(targetCode) || "PROPFANAME'".equals(targetCode);
+    }
+
+    private boolean isVerifiedProprietorPanCandidate(
+            String targetCode,
+            InternalDocumentResultDto doc,
+            SemanticCandidateDto candidate,
+            String effectiveDocType,
+            ProprietorIdentity proprietor,
+            FirmIdentity firm
+    ) {
+        if (candidate == null || doc == null) return false;
+        if (!("PAN_CARD".equals(effectiveDocType) || "COMBINED_PAN_AADHAAR".equals(effectiveDocType))) return false;
+        String semanticLabel = candidate.semanticLabel() == null ? "" : candidate.semanticLabel().toUpperCase(Locale.ROOT);
+        String sourceLabel = candidate.sourceLabel() == null ? "" : candidate.sourceLabel().toUpperCase(Locale.ROOT);
+        String evidence = candidate.evidence() == null ? "" : candidate.evidence().toUpperCase(Locale.ROOT);
+        if ("PROPNAME'".equals(targetCode)) {
+            if (semanticLabel.contains("FATHER") || sourceLabel.contains("FATHER")) return false;
+            if (!semanticLabel.contains("PAN_CARDHOLDER_NAME")
+                    && !(sourceLabel.contains("NAME") && !sourceLabel.contains("FATHER"))
+                    && !(sourceLabel.isBlank() && evidence.matches(".*\\bNAME\\s*[:\\-].*"))) return false;
+        } else if (!semanticLabel.contains("PAN_FATHER_NAME")
+                && !(sourceLabel.contains("FATHER") || sourceLabel.contains("PITA"))
+                && !(sourceLabel.isBlank() && evidence.contains("FATHER"))) {
+            return false;
+        }
+
+        String panOnSameDocument = doc.candidates() == null ? null : doc.candidates().stream()
+                .filter(c -> "PROP_PAN".equals(c.semanticField()) && c.value() != null)
+                .map(c -> c.value().replaceAll("\\s+", "").toUpperCase(Locale.ROOT))
+                .findFirst().orElse(null);
+        String verifiedPan = proprietor != null && proprietor.pan() != null
+                ? proprietor.pan().replaceAll("\\s+", "").toUpperCase(Locale.ROOT) : null;
+        if (verifiedPan == null && firm != null && firm.firmPan() != null) {
+            verifiedPan = firm.firmPan().replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        }
+        return verifiedPan != null && verifiedPan.equals(panOnSameDocument);
+    }
+
     private int executionOrder(String docType) {
         if (docType == null) return 99;
         return switch (docType) {
@@ -661,9 +711,13 @@ public class FieldMappingService {
         if (docType.startsWith("PERSONAL_") && (targetCode.startsWith("FCCIBIL") || targetCode.startsWith("FCDATE") || targetCode.startsWith("FCRIF"))) {
             return false;
         }
+        // Strict PAN-only source enforcement for PROPNAME' and PROPFANAME' (never CIBIL/CRIF/Aadhaar/GST/generic fallback)
+        if ("PROPNAME'".equals(targetCode) || "PROPFANAME'".equals(targetCode)) {
+            return "PAN_CARD".equals(docType) || "COMBINED_PAN_AADHAAR".equals(docType);
+        }
         // KYC-only identity/address fields must come from KYC documents, never bureau report headers (e.g. bureau DOB)
         if ((docType.startsWith("PERSONAL_") || docType.startsWith("COMMERCIAL_"))
-                && ("PROPDOB'".equals(targetCode) || "PROPFANAME'".equals(targetCode) || "PROPADHAR'".equals(targetCode) || "PROPADD'".equals(targetCode))) {
+                && ("PROPDOB'".equals(targetCode) || "PROPADHAR'".equals(targetCode) || "PROPADD'".equals(targetCode))) {
             return false;
         }
         return true;

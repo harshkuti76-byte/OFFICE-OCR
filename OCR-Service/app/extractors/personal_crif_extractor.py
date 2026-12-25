@@ -111,14 +111,12 @@ class PersonalCrifExtractor(BaseExtractor):
                 )
             )
 
-        # PCRIFDATE': Prioritize upper-right header "Date of Issue" (fallback to "Date of Request"), normalized to DD-MM-YYYY.
+        # PCRIFDATE': Prioritize upper-right header "Date of Request" (normalized DD-MM-YYYY), preserving "Date of Issue" separately.
         date_val = None
         issue_date_meta = None
-        issue_labels = ("Date of Issue", "Date ofIssue", "Date of sue", "Date of lssue", "Issue Date")
         req_labels = ("Date of Request", "Date ofRequest", "Request Date")
-        for lbl_group, src_lbl in ((issue_labels, "Date of Issue:"), (req_labels, "Date of Request:")):
-            if date_val:
-                break
+        issue_labels = ("Date of Issue", "Date ofIssue", "Date of sue", "Date of lssue", "Issue Date")
+        for lbl_group, src_lbl in ((req_labels, "Date of Request:"),):
             if ctx.tokens and ctx.page_dims:
                 pos_dt = find_value_by_position(ctx.tokens, lbl_group, ctx.page_dims, region="UPPER_RIGHT")
                 if not pos_dt:
@@ -127,8 +125,6 @@ class PersonalCrifExtractor(BaseExtractor):
                     norm_d = normalize_date_dd_mm_yyyy(pos_dt[0])
                     if norm_d:
                         date_val = norm_d
-                        if "Issue" in src_lbl:
-                            issue_date_meta = norm_d
                         out.candidates.append(
                             make_candidate(
                                 "PERS_CRIF_DATE", "PROPRIETOR", date_val, p, pos_dt[3], "POSITION_BASED", doc_t, pos_dt[2] or conf,
@@ -136,23 +132,6 @@ class PersonalCrifExtractor(BaseExtractor):
                             )
                         )
                         break
-
-        if not date_val:
-            m_iss_inline = re.search(
-                r"(?i)date\s*of\s*(?:issue|lssue|sue)\s*[:\-]?\s*(\d{1,2}[-/.]\d{1,2}[-/.]\d{4})",
-                text,
-            )
-            if m_iss_inline:
-                norm_d = normalize_date_dd_mm_yyyy(m_iss_inline.group(1))
-                if norm_d:
-                    date_val = norm_d
-                    issue_date_meta = norm_d
-                    out.candidates.append(
-                        make_candidate(
-                            "PERS_CRIF_DATE", "PROPRIETOR", date_val, p, m_iss_inline.group(0).strip(), "EXACT_LABEL", doc_t, conf,
-                            source_label="Date of Issue:", page_width=pw, page_height=ph,
-                        )
-                    )
 
         if not date_val:
             # Handle pypdf-glued header lines e.g. "Application ID:Date ofRequest:18-04-2026"
@@ -172,30 +151,25 @@ class PersonalCrifExtractor(BaseExtractor):
                     )
 
         if not date_val:
-            for lbl_group, src_lbl in ((issue_labels, "Date of Issue:"), (req_labels, "Date of Request:")):
-                dt_hit = match_label_or_next_line(text, lbl_group)
-                if dt_hit and not any(
-                    bad in dt_hit[1].lower()
-                    for bad in ("last reported", "dob", "birth", "opened", "sanctioned", "closed", "disbursed", "print date")
-                ):
-                    norm_d = normalize_date_dd_mm_yyyy(dt_hit[0])
-                    if norm_d:
-                        date_val = norm_d
-                        if "Issue" in src_lbl:
-                            issue_date_meta = norm_d
-                        out.candidates.append(
-                            make_candidate(
-                                "PERS_CRIF_DATE", "PROPRIETOR", date_val, p, dt_hit[1], "EXACT_LABEL", doc_t, conf,
-                                source_label=src_lbl, page_width=pw, page_height=ph,
-                            )
+            dt_hit = match_label_or_next_line(text, req_labels)
+            if dt_hit and not any(
+                bad in dt_hit[1].lower()
+                for bad in ("last reported", "dob", "birth", "opened", "sanctioned", "closed", "disbursed", "print date")
+            ):
+                norm_d = normalize_date_dd_mm_yyyy(dt_hit[0])
+                if norm_d:
+                    date_val = norm_d
+                    out.candidates.append(
+                        make_candidate(
+                            "PERS_CRIF_DATE", "PROPRIETOR", date_val, p, dt_hit[1], "EXACT_LABEL", doc_t, conf,
+                            source_label="Date of Request:", page_width=pw, page_height=ph,
                         )
-                        break
+                    )
 
-        # Preserve Date of Issue separately as internal metadata as well
-        if not issue_date_meta:
-            iss_hit = match_label_or_next_line(text, issue_labels)
-            if iss_hit:
-                issue_date_meta = normalize_date_dd_mm_yyyy(iss_hit[0])
+        # Preserve Date of Issue separately as internal metadata (never silently substituted as Date of Request)
+        iss_hit = match_label_or_next_line(text, issue_labels)
+        if iss_hit:
+            issue_date_meta = normalize_date_dd_mm_yyyy(iss_hit[0])
 
         subj = match_label_or_next_line(text, ("Name", "Consumer Name", "Applicant Name", "For"))
         subj_name = None
@@ -320,12 +294,26 @@ class PersonalCrifExtractor(BaseExtractor):
             if m_ov_inline:
                 ov_amt_val = m_ov_inline.group(1)
 
-        # Also extract Current Address, Phone, Email for personal/guarantor enrichment
+        # Also extract Current Address, Phone Numbers, and Email IDs (including Variations tables) for guarantor/personal enrichment
         cur_addr = match_label_or_next_line(text, ("Current Address",))
         if cur_addr and len(cur_addr[0].strip()) >= 12 and re.search(r"\b[1-9]\d{5}\b", cur_addr[0]):
             out.candidates.append(
                 make_candidate("PROP_ADDRESS", "PROPRIETOR", cur_addr[0].strip(), p, cur_addr[1], "EXACT_LABEL", doc_t, conf, source_label="Current Address", page_width=pw, page_height=ph)
             )
+        m_ph = re.search(r"(?i)phone\s*numbers?\s*[:\-]\s*(?:\+?91[\s\-]?)?([6-9]\d{9})\b", text)
+        if not m_ph:
+            m_ph = re.search(r"(?is)phone\s+variations[\s\S]{0,80}?\b([6-9]\d{9})\b", text)
+        if m_ph:
+            out.candidates.append(
+                make_candidate("PROP_MOBILE", "PROPRIETOR", m_ph.group(1), p, f"Phone: {m_ph.group(1)}", "EXACT_LABEL", doc_t, conf, source_label="Phone Numbers", page_width=pw, page_height=ph)
+            )
+        m_em = re.search(r"(?is)(?:email\s*id\(s\)|email-?id\s+variations)[\s\S]{0,120}?(?:last\s+reported\s*)?\b([a-z0-9._%+\-]+@[a-z0-9.\-]+\.[a-z]{2,})\b", text)
+        if m_em:
+            em_val = re.sub(r"(?i)^reported", "", m_em.group(1)).lower()
+            if not any(b in em_val for b in ("crifhighmark", "crif.com", "cibil.com", "transunion", "customerservice@", "noreply@")):
+                out.candidates.append(
+                    make_candidate("PROP_EMAIL", "PROPRIETOR", em_val, p, f"Email: {em_val[:2]}***", "EXACT_LABEL", doc_t, conf, source_label="Email ID", page_width=pw, page_height=ph)
+                )
 
         raw_ev = []
         if issue_date_meta:
